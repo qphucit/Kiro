@@ -554,3 +554,75 @@ body {
   -webkit-background-clip: text; background-clip: text; color: transparent;
   font-weight: 800;
 }
+
+
+
+/* ====== Highlight card cho hành động quan trọng ====== */
+.card-highlight {
+  background: linear-gradient(135deg, rgba(74,222,128,.12), rgba(120,115,245,.10));
+  border: 2px solid var(--accent-2);
+  box-shadow: 0 12px 30px rgba(120,115,245,.15);
+}
+[data-theme="dark"] .card-highlight {
+  background: linear-gradient(135deg, rgba(74,222,128,.18), rgba(120,115,245,.18));
+}
+.card-highlight h3 {
+  color: var(--accent-2);
+  font-size: 19px;
+}
+
+/* ====== Step list ====== */
+.steps {
+  margin: 0 0 16px 22px;
+  color: var(--text-soft);
+  font-size: 14px;
+  line-height: 1.8;
+}
+.steps li { margin-bottom: 4px; }
+.steps code {
+  background: var(--bg-soft);
+  padding: 2px 8px; border-radius: 6px;
+  font-size: 13px; color: var(--accent-2);
+  border: 1px solid var(--border);
+}
+
+/* ====== Btn success (nút Cập nhật website) ====== */
+.btn-success {
+  background: linear-gradient(45deg, #10b981, #4ade80);
+  color: white;
+  box-shadow: 0 6px 18px rgba(16,185,129,.3);
+}
+.btn-success:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 12px 28px rgba(16,185,129,.4);
+}
+
+/* ====== Modal hướng dẫn ====== */
+.modal-overlay {
+  position: fixed; inset: 0;
+  background: rgba(0,0,0,.6);
+  display: flex; align-items: center; justify-content: center;
+  z-index: 2000;
+  padding: 20px;
+  backdrop-filter: blur(4px);
+}
+.modal {
+  background: var(--bg-card); color: var(--text);
+  border-radius: 16px; padding: 28px;
+  max-width: 520px; width: 100%;
+  box-shadow: 0 30px 80px rgba(0,0,0,.4);
+  border: 1px solid var(--border);
+}
+.modal h3 { font-size: 19px; margin-bottom: 14px; color: var(--accent-2); }
+.modal p { color: var(--text-soft); font-size: 14px; margin-bottom: 12px; }
+.modal ol {
+  margin: 0 0 14px 22px;
+  color: var(--text-soft); font-size: 14px; line-height: 1.9;
+}
+.modal code {
+  background: var(--bg-soft);
+  padding: 2px 8px; border-radius: 6px;
+  font-size: 13px; color: var(--accent-2);
+  border: 1px solid var(--border);
+}
+.modal .muted-hint { margin-top: 14px; }

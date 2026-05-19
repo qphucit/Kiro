@@ -607,10 +607,63 @@ function saveAll() {
   const res = saveData(state);
   if (res.ok) {
     updateStorageMeter();
-    toast('✅ Đã lưu thành công! Mở trang web để xem thay đổi.');
+    toast('✅ Đã lưu vào trình duyệt. Bấm "📤 Cập nhật website" để áp dụng cho tất cả mọi người.');
   } else {
     toast('❌ ' + res.error, 'error');
   }
+}
+
+/* ============== Tải file để cập nhật website (cho mọi visitor) ============== */
+function downloadDataContent() {
+  // Lưu localStorage trước (đảm bảo state mới nhất)
+  const res = saveData(state);
+  if (!res.ok) return toast('❌ ' + res.error, 'error');
+
+  const ts = new Date();
+  const tsStr = ts.toISOString().replace('T', ' ').slice(0, 19);
+  const content =
+    '/* =========================================================\n' +
+    ' *  data-content.js — Nội dung website\n' +
+    ' *  Được sinh tự động từ Admin Panel.\n' +
+    ' *  Cập nhật lúc: ' + tsStr + '\n' +
+    ' *\n' +
+    ' *  Hướng dẫn: upload đè file này vào folder gốc website\n' +
+    ' *  (cùng cấp với index.html). Refresh trang là thấy đổi.\n' +
+    ' * ========================================================= */\n' +
+    '\n' +
+    'window.SITE_DATA = ' + JSON.stringify(state, null, 2) + ';\n';
+
+  const blob = new Blob([content], { type: 'application/javascript;charset=utf-8' });
+  const url  = URL.createObjectURL(blob);
+  const a    = document.createElement('a');
+  a.href = url;
+  a.download = 'data-content.js';
+  a.click();
+  URL.revokeObjectURL(url);
+
+  showUpdateInstructions();
+}
+
+function showUpdateInstructions() {
+  const modal = document.createElement('div');
+  modal.className = 'modal-overlay';
+  modal.innerHTML = `
+    <div class="modal">
+      <h3>📤 Đã tải file <code>data-content.js</code></h3>
+      <p>Để mọi người vào web đều thấy thay đổi của bạn:</p>
+      <ol>
+        <li>Mở trang quản lý hosting (cPanel / Filezilla / GitHub…)</li>
+        <li>Vào folder gốc của website (cùng chỗ chứa <code>index.html</code>)</li>
+        <li><strong>Upload đè</strong> file <code>data-content.js</code> vừa tải lên</li>
+        <li>Mở web ở chế độ ẩn danh (Ctrl+Shift+N) để kiểm tra — sẽ thấy nội dung mới</li>
+      </ol>
+      <p class="muted-hint">💡 Tip: nếu vẫn thấy nội dung cũ, nhấn <strong>Ctrl+Shift+R</strong> để xoá cache.</p>
+      <div style="text-align:right; margin-top:18px;">
+        <button class="btn btn-primary" onclick="this.closest('.modal-overlay').remove()">Đã hiểu</button>
+      </div>
+    </div>
+  `;
+  document.body.appendChild(modal);
 }
 
 function handleReset() {

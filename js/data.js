@@ -17,8 +17,11 @@ const THEME_KEY      = 'personal_site_theme'; // 'light' | 'dark'
 const ADMIN_USER = 'admin';
 const DEFAULT_PASS = 'admin123';
 
-/* ----- Dữ liệu mặc định ----- */
-const DEFAULT_DATA = {
+/* ----- Dữ liệu mặc định (fallback nếu data-content.js không load) -----
+ *  ƯU TIÊN: window.SITE_DATA (load từ data-content.js) → file này → hardcoded
+ *  Khi admin chỉnh sửa thì lưu vào localStorage (override tạm thời cho admin),
+ *  cuối cùng admin tải về data-content.js để upload lên server cho mọi visitor. */
+const HARDCODED_DEFAULT = {
   profile: {
     logo: 'Minh Anh',
     greeting: '👋 Xin chào, rất vui được gặp bạn!',
@@ -140,21 +143,41 @@ const DEFAULT_DATA = {
   }
 };
 
+/* ============== Resolve nguồn dữ liệu ============== */
+
+/**
+ * Trả về "default" hiện tại — ưu tiên data-content.js trên server,
+ * fallback về hardcoded trong code.
+ */
+function getDefaultData() {
+  if (typeof window !== 'undefined' && window.SITE_DATA) {
+    return deepMerge(deepClone(HARDCODED_DEFAULT), window.SITE_DATA);
+  }
+  return deepClone(HARDCODED_DEFAULT);
+}
+
 /* ============== Data API ============== */
 
-/** Lấy dữ liệu hiện tại (localStorage hoặc default) */
+/** Lấy dữ liệu hiện tại
+ *  - Trang public: ưu tiên SITE_DATA (file trên server), KHÔNG đọc localStorage
+ *    (để mọi visitor thấy giống nhau)
+ *  - Trang admin: deepMerge SITE_DATA với localStorage (để admin xem preview
+ *    các chỉnh sửa chưa export)
+ */
 function getData() {
+  const useLocal = (typeof window !== 'undefined') && window.__USE_LOCAL_OVERRIDE__;
+  const def = getDefaultData();
+  if (!useLocal) return def;
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (raw) {
       const parsed = JSON.parse(raw);
-      // Merge với default để bù field thiếu khi schema thay đổi
-      return deepMerge(deepClone(DEFAULT_DATA), parsed);
+      return deepMerge(def, parsed);
     }
   } catch (e) {
-    console.warn('Lỗi đọc dữ liệu, dùng default.', e);
+    console.warn('Lỗi đọc localStorage, dùng SITE_DATA.', e);
   }
-  return deepClone(DEFAULT_DATA);
+  return def;
 }
 
 /** Lưu dữ liệu — có bắt lỗi QuotaExceeded vì localStorage chỉ ~5 MB */

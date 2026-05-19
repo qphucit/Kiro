@@ -7,11 +7,15 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Pacifico&family=Poppins:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/admin.css?v=4">
+  <link rel="stylesheet" href="css/admin.css?v=5">
+  <!-- Load nội dung site (data-content.js) trước khi data.js dùng tới window.SITE_DATA -->
+  <script src="data-content.js?v=5"></script>
+  <!-- Admin được phép dùng localStorage làm override để xem preview chỉnh sửa -->
+  <script>window.__USE_LOCAL_OVERRIDE__ = true;</script>
   <!-- Theme phải apply sớm để tránh flash -->
-  <script src="js/utils.js?v=4"></script>
-  <script src="js/data.js?v=4"></script>
-  <script src="js/theme.js?v=4"></script>
+  <script src="js/utils.js?v=5"></script>
+  <script src="js/data.js?v=5"></script>
+  <script src="js/theme.js?v=5"></script>
 </head>
 <body>
 
@@ -78,7 +82,8 @@
         </div>
         <div class="actions">
           <a href="index.html" target="_blank" class="btn btn-outline">👁 Xem trước</a>
-          <button class="btn btn-primary" onclick="saveAll()">💾 Lưu tất cả</button>
+          <button class="btn btn-primary" onclick="saveAll()">💾 Lưu (admin)</button>
+          <button class="btn btn-success" onclick="downloadDataContent()">📤 Cập nhật website</button>
         </div>
       </div>
 
@@ -412,6 +417,18 @@
 
       <!-- ============= TOOLS TAB ============= -->
       <div class="panel" id="panel-tools">
+
+        <div class="card card-highlight">
+          <h3>📤 Cập nhật website cho mọi visitor</h3>
+          <p class="muted-hint">⚠️ Các chỉnh sửa của admin chỉ lưu trong trình duyệt của bạn. Để TẤT CẢ khách thấy được, làm theo 3 bước:</p>
+          <ol class="steps">
+            <li>Bấm <strong>"📤 Cập nhật website"</strong> bên dưới → tải về file <code>data-content.js</code></li>
+            <li>Upload đè file đó vào <strong>folder gốc của website</strong> (cùng chỗ chứa <code>index.html</code>)</li>
+            <li>Refresh trang (Ctrl+Shift+R nếu vẫn thấy cũ)</li>
+          </ol>
+          <button class="btn btn-success" onclick="downloadDataContent()">📤 Cập nhật website</button>
+        </div>
+
         <div class="card">
           <h3>💾 Dung lượng lưu trữ</h3>
           <p class="muted-hint">Dữ liệu (bao gồm ảnh đã upload) lưu trong localStorage của trình duyệt, giới hạn ~5 MB.</p>
@@ -448,10 +465,11 @@
 
       <!-- Save bar -->
       <div class="save-bar">
-        <div class="info">Mọi thay đổi sẽ được lưu vào trình duyệt của bạn.</div>
-        <div style="display:flex; gap:8px;">
+        <div class="info">Bấm <strong>"Cập nhật website"</strong> sau khi chỉnh xong → tải file <code>data-content.js</code> → upload lên server.</div>
+        <div style="display:flex; gap:8px; flex-wrap: wrap;">
           <button class="btn btn-outline btn-sm" onclick="loadFromStorage()">↻ Tải lại</button>
-          <button class="btn btn-primary" onclick="saveAll()">💾 Lưu thay đổi</button>
+          <button class="btn btn-primary" onclick="saveAll()">💾 Lưu (admin)</button>
+          <button class="btn btn-success" onclick="downloadDataContent()">📤 Cập nhật website</button>
         </div>
       </div>
 
@@ -462,6 +480,6 @@
   <div class="toast" id="toast"></div>
 
   <!-- Logic admin -->
-  <script src="js/admin.js?v=4"></script>
+  <script src="js/admin.js?v=5"></script>
 </body>
 </html>
