@@ -34,7 +34,7 @@ function showLogin() {
   document.getElementById('adminApp').classList.remove('active');
 }
 
-function showAdmin() {
+async function showAdmin() {
   // Nếu data.js không load được thì không thể vào admin app
   if (typeof getData !== 'function') {
     document.getElementById('loginError').textContent =
@@ -44,11 +44,16 @@ function showAdmin() {
   }
   document.getElementById('loginScreen').style.display = 'none';
   document.getElementById('adminApp').classList.add('active');
-  loadFromStorage();
+
+  // ⭐ AUTO-PULL từ cloud nếu đã setup → đảm bảo admin luôn thấy data MỚI NHẤT
+  // (tránh trường hợp thiết bị khác vừa sửa, mình mở lên thấy data cũ rồi save đè lại)
+  await loadAndSyncFromCloud();
+
   bindTabs();
   bindSimpleFields();
   bindLiveRebinds();
   bindAppearance();
+  bindCloudInputs();
   initStorageMeter();
 
   if (typeof isUsingDefaultPassword === 'function' && isUsingDefaultPassword()) {
@@ -75,7 +80,7 @@ async function handleLogin(e) {
     }
     if (ok) {
       err.classList.remove('show');
-      showAdmin();
+      await showAdmin();
     } else {
       err.textContent = '❌ Sai tài khoản hoặc mật khẩu!';
       err.classList.add('show');
@@ -96,8 +101,9 @@ function handleLogout() {
 }
 
 /* ============== Load + render ============== */
-function loadFromStorage() {
-  state = getData();
+
+/** Render UI từ `state` hiện tại (KHÔNG đổi state). */
+function renderAllFromState() {
   syncFieldsFromState();
   renderBadges();
   renderInfo();
@@ -109,8 +115,61 @@ function loadFromStorage() {
   renderSocials();
   renderAvatarPicker();
   syncAppearance();
+  syncCloudUI();
   updateRawJson();
   updateStorageMeter();
+}
+
+/** Load LOCAL ONLY (localStorage merge SITE_DATA). Dùng cho reset/import. */
+function loadFromStorage() {
+  state = getData();
+  renderAllFromState();
+}
+
+/**
+ * ⭐ Load thông minh: nếu có cloud config thì PULL từ cloud trước (cloud =
+ * source of truth), sau đó merge với localStorage làm cache. Nếu không có
+ * cloud hoặc pull lỗi thì fallback về local.
+ *
+ * Đây là cách giải quyết vấn đề: nhiều thiết bị cùng dùng admin → mỗi lần
+ * mở phải đồng bộ data mới nhất, tránh đè lên data của thiết bị khác.
+ */
+async function loadAndSyncFromCloud() {
+  // Khởi tạo state ban đầu từ local trước (để có UI ngay nếu cloud chậm)
+  state = getData();
+
+  const cfg = getCloudConfig();
+  if (!cfg.binId) {
+    // Chưa setup cloud → chỉ render local
+    renderAllFromState();
+    return;
+  }
+
+  // Có cloud config → cố gắng pull
+  toast('⏳ Đang đồng bộ từ cloud...');
+  try {
+    const cloud = await loadFromCloud(cfg);
+    if (cloud && typeof cloud === 'object' && cloud.profile) {
+      // Cloud có data hợp lệ → dùng làm master, merge với default để bù key mới
+      const merged = deepMerge(getDefaultData(), cloud);
+      // Đảm bảo binId không bị mất nếu cloud cũ không có
+      if (!merged.remote || !merged.remote.binId) {
+        merged.remote = { binId: cfg.binId, accessKey: cfg.accessKey || '' };
+      }
+      state = merged;
+      // Cache vào localStorage để lần sau offline vẫn xem được
+      saveData(state);
+      toast('✅ Đã đồng bộ data mới nhất từ cloud.');
+    } else {
+      // Cloud rỗng hoặc data lạ → giữ nguyên local
+      console.warn('[admin] Cloud trả về data không hợp lệ, dùng local.');
+    }
+  } catch (e) {
+    console.warn('[admin] Pull cloud lỗi, dùng local:', e);
+    toast('⚠️ Không kết nối được cloud, đang dùng cache local.', 'error');
+  }
+
+  renderAllFromState();
 }
 
 /* ============== Tab switching ============== */
@@ -133,6 +192,7 @@ function bindTabs() {
         gallery:    ['Thư viện ảnh',       'Bộ sưu tập ảnh trên trang chủ'],
         contact:    ['Liên hệ',            'Email, điện thoại, mạng xã hội & footer'],
         appearance: ['Giao diện',          'Bảng màu và chế độ sáng / tối'],
+        sync:       ['Đồng bộ',            'Tự động đẩy nội dung lên cloud cho mọi thiết bị'],
         security:   ['Bảo mật',            'Đổi mật khẩu admin'],
         tools:      ['Công cụ',            'Sao lưu, khôi phục và xem dữ liệu thô']
       };
@@ -635,18 +695,53 @@ async function handleChangePassword(e) {
 }
 
 /* ============== Save / Reset / Export / Import ============== */
-function saveAll() {
+async function saveAll() {
   const res = saveData(state);
-  if (res.ok) {
-    updateStorageMeter();
-    toast('✅ Đã lưu vào trình duyệt. Bấm "📤 Cập nhật website" để áp dụng cho tất cả mọi người.');
-  } else {
+  if (!res.ok) {
     toast('❌ ' + res.error, 'error');
+    return;
   }
+  updateStorageMeter();
+
+  // Auto-push lên cloud nếu admin đã setup binId + masterKey
+  const cfg = getCloudConfig();
+  if (cfg.binId && cfg.masterKey) {
+    toast('☁️ Đang đẩy lên cloud...');
+    const r = await saveToCloud(state, cfg);
+    if (r.ok) {
+      syncCloudUI();
+      toast('✅ Đã lưu + đẩy lên cloud. Mọi thiết bị refresh là thấy ngay!');
+    } else {
+      toast('⚠️ Lưu local OK nhưng cloud lỗi: ' + r.error, 'error');
+    }
+  } else if (cfg.binId && !cfg.masterKey) {
+    toast('⚠️ Đã lưu local. Thiếu Master Key — vào tab "Đồng bộ" để nhập rồi push.', 'error');
+  } else {
+    // Chưa setup cloud → nhắc nhẹ
+    toast('✅ Đã lưu admin. ⚠️ Để mọi người thấy thay đổi: setup cloud trong tab "Đồng bộ" (làm 1 lần).', 'error');
+  }
+}
+
+/** ⭐ Pull dữ liệu mới nhất từ cloud (manual sync — gọi từ nút trong save-bar). */
+async function reloadFromCloud() {
+  const cfg = getCloudConfig();
+  if (!cfg.binId) {
+    // Chưa setup cloud → reload local thôi
+    loadFromStorage();
+    toast('↻ Đã tải lại data từ trình duyệt (chưa setup cloud).');
+    return;
+  }
+  await loadAndSyncFromCloud();
 }
 
 /* ============== Tải file để cập nhật website (cho mọi visitor) ============== */
 function downloadDataContent() {
+  triggerDownloadDataContent();
+  showUpdateInstructions();
+}
+
+/** Chỉ tải file, KHÔNG hiện modal (dùng từ modal first-setup). */
+function triggerDownloadDataContent() {
   // Lưu localStorage trước (đảm bảo state mới nhất)
   const res = saveData(state);
   if (!res.ok) return toast('❌ ' + res.error, 'error');
@@ -672,8 +767,6 @@ function downloadDataContent() {
   a.download = 'data-content.js';
   a.click();
   URL.revokeObjectURL(url);
-
-  showUpdateInstructions();
 }
 
 function showUpdateInstructions() {
@@ -867,4 +960,265 @@ function resetThemeOverride() {
   refreshThemeToggle();
   updateThemePreviewLabel();
   toast('↻ Đã xoá override. Hiện đang dùng mode mặc định.');
+}
+
+
+
+/* =========================================================
+ *  CLOUD SYNC (tab "Đồng bộ")
+ * ========================================================= */
+
+function bindCloudInputs() {
+  const binId  = document.getElementById('cloudBinId');
+  const master = document.getElementById('cloudMasterKey');
+  const access = document.getElementById('cloudAccessKey');
+  if (!binId) return; // panel chưa có (phòng trường hợp HTML cũ)
+
+  // binId / accessKey lưu vào state.remote (sẽ đi vào data-content.js khi export)
+  if (!binId._bound) {
+    binId.addEventListener('input', () => {
+      if (!state.remote) state.remote = { binId: '', accessKey: '' };
+      state.remote.binId = binId.value.trim();
+      updateRawJson();
+      syncCloudUI();
+    });
+    binId._bound = true;
+  }
+  if (!access._bound) {
+    access.addEventListener('input', () => {
+      if (!state.remote) state.remote = { binId: '', accessKey: '' };
+      state.remote.accessKey = access.value.trim();
+      updateRawJson();
+      syncCloudUI();
+    });
+    access._bound = true;
+  }
+  // master key chỉ lưu vào localStorage admin (không đi vào file public)
+  if (!master._bound) {
+    master.addEventListener('input', () => {
+      setCloudMasterKey(master.value.trim());
+      syncCloudUI();
+    });
+    master._bound = true;
+  }
+}
+
+/** Đồng bộ giá trị form + status panel từ state + localStorage. */
+function syncCloudUI() {
+  const binIdEl  = document.getElementById('cloudBinId');
+  const masterEl = document.getElementById('cloudMasterKey');
+  const accessEl = document.getElementById('cloudAccessKey');
+  if (!binIdEl) return;
+
+  if (!state.remote) state.remote = { binId: '', accessKey: '' };
+
+  // Tránh ghi đè khi user đang gõ → chỉ set khi giá trị hiện tại khác
+  if (binIdEl.value  !== state.remote.binId)     binIdEl.value  = state.remote.binId  || '';
+  if (accessEl.value !== state.remote.accessKey) accessEl.value = state.remote.accessKey || '';
+  const mk = getCloudMasterKey();
+  if (masterEl.value !== mk) masterEl.value = mk;
+
+  // Status
+  const csBin    = document.getElementById('csBinId');
+  const csMaster = document.getElementById('csMasterKey');
+  const csLast   = document.getElementById('csLastSync');
+  const csAuto   = document.getElementById('csAutoPush');
+
+  if (csBin) {
+    csBin.textContent = state.remote.binId || '—';
+    csBin.className = 'cs-value ' + (state.remote.binId ? 'ok' : 'warn');
+  }
+  if (csMaster) {
+    if (mk) {
+      const masked = mk.length > 10 ? mk.slice(0, 6) + '…' + mk.slice(-4) : '••••••';
+      csMaster.textContent = masked + ' (đã lưu trên máy này)';
+      csMaster.className = 'cs-value ok';
+    } else {
+      csMaster.textContent = 'Chưa nhập';
+      csMaster.className = 'cs-value warn';
+    }
+  }
+  if (csLast) {
+    const last = localStorage.getItem('personal_site_cloud_last_sync');
+    if (last) {
+      const d = new Date(last);
+      csLast.textContent = d.toLocaleString();
+      csLast.className = 'cs-value ok';
+    } else {
+      csLast.textContent = 'Chưa đồng bộ';
+      csLast.className = 'cs-value warn';
+    }
+  }
+  if (csAuto) {
+    const on = !!state.remote.binId && !!mk;
+    csAuto.textContent = on ? '✓ Bật (auto-push khi bấm 💾 Lưu)' : '✗ Tắt (cần Bin ID + Master Key)';
+    csAuto.className = 'cs-value ' + (on ? 'ok' : 'warn');
+  }
+}
+
+async function handleCloudTest() {
+  const cfg = getCloudConfig();
+  if (!cfg.binId) return toast('❌ Hãy nhập Bin ID trước.', 'error');
+  toast('🔌 Đang test...');
+  const r = await testCloud(cfg);
+  if (r.ok) toast('✅ Kết nối OK! Bin có dữ liệu hợp lệ.');
+  else      toast('❌ ' + r.error, 'error');
+}
+
+/** ⭐ Kiểm tra xem visitor (không có key) có đọc được bin không. */
+async function handleCheckPublicAccess() {
+  const cfg = getCloudConfig();
+  if (!cfg.binId) return toast('❌ Hãy nhập Bin ID trước.', 'error');
+  toast('🩺 Đang kiểm tra public access...');
+  const r = await testPublicAccess(cfg.binId);
+  if (r.ok) {
+    showPublicAccessOK();
+  } else {
+    showPublicAccessFail(r);
+  }
+}
+
+function showPublicAccessOK() {
+  const modal = document.createElement('div');
+  modal.className = 'modal-overlay';
+  modal.innerHTML = `
+    <div class="modal" style="max-width: 500px;">
+      <h3 style="color:#10b981;">✅ Public site đọc được bin!</h3>
+      <p>Visitor vào website sẽ thấy nội dung mới nhất từ cloud.</p>
+      <p class="muted-hint">Nếu visitor vẫn thấy data cũ → bảo họ nhấn <strong>Ctrl+Shift+R</strong> để xoá cache.</p>
+      <div style="text-align:right; margin-top:18px;">
+        <button class="btn btn-primary" onclick="this.closest('.modal-overlay').remove()">Đã hiểu</button>
+      </div>
+    </div>
+  `;
+  document.body.appendChild(modal);
+}
+
+function showPublicAccessFail(result) {
+  const isPrivate = result.status === 401 || result.status === 403;
+  const modal = document.createElement('div');
+  modal.className = 'modal-overlay';
+  modal.innerHTML = `
+    <div class="modal" style="max-width: 580px;">
+      <h3 style="color:#ef4444;">⚠️ Public site KHÔNG đọc được bin!</h3>
+      <p><strong>Đây là lý do data không cập nhật trên website.</strong></p>
+      <p class="muted-hint">Lỗi: ${escapeHtml(result.error || 'Không rõ')}</p>
+      ${isPrivate ? `
+        <p style="margin-top:14px;"><strong>Cách fix (1 phút):</strong></p>
+        <ol class="steps">
+          <li>Vào <a href="https://jsonbin.io/app/bins" target="_blank" rel="noopener">jsonbin.io/app/bins</a></li>
+          <li>Click vào bin của bạn</li>
+          <li>Tìm icon <strong>🔒 ổ khoá</strong> ở góc trên phải (cạnh nút Save Bin)</li>
+          <li>Click vào → bật <strong>"Public Read Access"</strong></li>
+          <li>Quay lại đây → bấm <strong>"🩺 Kiểm tra"</strong> lại để xác nhận</li>
+        </ol>
+        <p class="muted-hint">💡 Khi bin PUBLIC: ai cũng đọc được, nhưng vẫn cần Master Key để ghi (an toàn).</p>
+      ` : ''}
+      <div style="text-align:right; margin-top:18px; display:flex; gap:10px; justify-content:flex-end; flex-wrap:wrap;">
+        <a href="https://jsonbin.io/app/bins" target="_blank" rel="noopener" class="btn btn-success">🔗 Mở jsonbin.io</a>
+        <button class="btn btn-outline" onclick="this.closest('.modal-overlay').remove()">Đóng</button>
+      </div>
+    </div>
+  `;
+  document.body.appendChild(modal);
+}
+
+async function handleCloudTestAndPush() {
+  const cfg = getCloudConfig();
+  if (!cfg.binId)     return toast('❌ Hãy nhập Bin ID trước.', 'error');
+  if (!cfg.masterKey) return toast('❌ Hãy nhập Master Key (cần để ghi).', 'error');
+
+  // Lưu local trước
+  const local = saveData(state);
+  if (!local.ok) return toast('❌ ' + local.error, 'error');
+
+  toast('🚀 Đang đẩy lên cloud...');
+  const r = await saveToCloud(state, cfg);
+  if (!r.ok) {
+    toast('❌ ' + r.error, 'error');
+    return;
+  }
+
+  syncCloudUI();
+  toast('✅ Push thành công!');
+
+  // ⭐ Kiểm tra ngay xem visitor có đọc được bin không
+  const pub = await testPublicAccess(cfg.binId);
+  if (!pub.ok) {
+    // Bin private → nhắc user chuyển public
+    showPublicAccessFail(pub);
+  } else {
+    // Bin OK → nhắc upload data-content.js (lần đầu)
+    showFirstSetupModal();
+  }
+}
+
+/** Modal chỉ rõ bước upload data-content.js sau khi setup cloud lần đầu. */
+function showFirstSetupModal() {
+  // Tránh hiện lặp lại nếu user đã làm rồi
+  if (localStorage.getItem('personal_site_first_setup_done') === '1') return;
+
+  const modal = document.createElement('div');
+  modal.className = 'modal-overlay';
+  modal.innerHTML = `
+    <div class="modal" style="max-width: 580px;">
+      <h3>🎉 Cloud sync đã hoạt động!</h3>
+      <p>Còn <strong>1 BƯỚC CUỐI</strong> để mọi visitor xem được data từ cloud:</p>
+      <ol>
+        <li>Bấm nút <strong>"📥 Tải data-content.js"</strong> bên dưới — file này nay đã chứa <code>Bin ID</code></li>
+        <li>Upload <strong>đè</strong> file đó vào folder gốc website (cùng chỗ <code>index.html</code>)</li>
+        <li>Xong! Từ đây mỗi lần bạn bấm <strong>"💾 Lưu"</strong> trong admin, mọi thiết bị refresh là thấy ngay — <strong>không cần upload file nữa</strong>.</li>
+      </ol>
+      <p class="muted-hint">💡 Đây là <strong>lần upload duy nhất</strong> bạn cần làm. Sau khi xong, đánh dấu vào ô bên dưới để admin không nhắc nữa.</p>
+      <label style="display:flex; align-items:center; gap:8px; margin: 14px 0; cursor:pointer;">
+        <input type="checkbox" id="firstSetupDone" style="width:18px; height:18px;">
+        <span>Tôi đã upload xong, đừng nhắc nữa</span>
+      </label>
+      <div style="display:flex; gap:10px; justify-content:flex-end; flex-wrap:wrap;">
+        <button class="btn btn-outline" onclick="this.closest('.modal-overlay').remove()">Để sau</button>
+        <button class="btn btn-success" onclick="downloadDataContentFromModal(this)">📥 Tải data-content.js</button>
+      </div>
+    </div>
+  `;
+  document.body.appendChild(modal);
+}
+
+/** Wrapper cho nút "Tải data-content.js" trong modal first-setup. */
+function downloadDataContentFromModal(btn) {
+  const modal = btn.closest('.modal-overlay');
+  const checkbox = modal.querySelector('#firstSetupDone');
+  if (checkbox && checkbox.checked) {
+    localStorage.setItem('personal_site_first_setup_done', '1');
+  }
+  modal.remove();
+  // Tải file (không hiện modal "showUpdateInstructions" thừa)
+  triggerDownloadDataContent();
+}
+
+async function handleCloudPull() {
+  const cfg = getCloudConfig();
+  if (!cfg.binId) return toast('❌ Hãy nhập Bin ID trước.', 'error');
+  if (!confirm('Pull về sẽ GHI ĐÈ dữ liệu admin hiện tại bằng dữ liệu trên cloud. Tiếp tục?')) return;
+
+  toast('⬇️ Đang pull...');
+  const data = await loadFromCloud(cfg);
+  if (!data) return toast('❌ Không pull được — kiểm tra Bin ID / quyền truy cập.', 'error');
+
+  // Giữ lại remote config hiện tại (nếu cloud không có) + merge với default để bù key mới
+  const merged = deepMerge(getDefaultData(), data);
+  // Đảm bảo remote không bị mất nếu cloud không lưu
+  if (!merged.remote || !merged.remote.binId) {
+    merged.remote = { ...(state.remote || {}) };
+  }
+  state = merged;
+  saveData(state);
+  loadFromStorage();
+  toast('✅ Đã pull dữ liệu mới nhất từ cloud.');
+}
+
+function handleCloudClearKey() {
+  if (!confirm('Xoá Master Key khỏi máy này? (Bin ID vẫn giữ — chỉ cần nhập lại Master Key khi muốn push tiếp.)')) return;
+  setCloudMasterKey('');
+  syncCloudUI();
+  toast('🗑 Đã xoá Master Key khỏi máy này.');
 }

@@ -7,15 +7,15 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Pacifico&family=Poppins:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/admin.css?v=6">
+  <link rel="stylesheet" href="css/admin.css?v=9">
   <!-- Load nội dung site (data-content.js) trước khi data.js dùng tới window.SITE_DATA -->
-  <script src="data-content.js?v=6"></script>
+  <script src="data-content.js?v=9"></script>
   <!-- Admin được phép dùng localStorage làm override để xem preview chỉnh sửa -->
   <script>window.__USE_LOCAL_OVERRIDE__ = true;</script>
   <!-- Theme phải apply sớm để tránh flash -->
-  <script src="js/utils.js?v=6"></script>
-  <script src="js/data.js?v=6"></script>
-  <script src="js/theme.js?v=6"></script>
+  <script src="js/utils.js?v=9"></script>
+  <script src="js/data.js?v=9"></script>
+  <script src="js/theme.js?v=9"></script>
 </head>
 <body>
 
@@ -61,6 +61,7 @@
         <button data-tab="gallery"><span class="ico">🖼</span> Thư viện ảnh</button>
         <button data-tab="contact"><span class="ico">📞</span> Liên hệ</button>
         <button data-tab="appearance"><span class="ico">🎨</span> Giao diện</button>
+        <button data-tab="sync"><span class="ico">☁️</span> Đồng bộ</button>
         <button data-tab="security"><span class="ico">🔐</span> Bảo mật</button>
         <button data-tab="tools"><span class="ico">🛠</span> Công cụ</button>
       </nav>
@@ -82,8 +83,8 @@
         </div>
         <div class="actions">
           <a href="index.html" target="_blank" class="btn btn-outline">👁 Xem trước</a>
-          <button class="btn btn-primary" onclick="saveAll()">💾 Lưu (admin)</button>
-          <button class="btn btn-success" onclick="downloadDataContent()">📤 Cập nhật website</button>
+          <button class="btn btn-primary" onclick="saveAll()">💾 Lưu</button>
+          <button class="btn btn-success" onclick="downloadDataContent()" title="Chỉ làm 1 lần đầu để setup Bin ID">📥 Tải data-content.js</button>
         </div>
       </div>
 
@@ -390,7 +391,75 @@
         </div>
       </div>
 
-      <!-- ============= SECURITY TAB ============= -->
+      <!-- ============= SYNC TAB ============= -->
+      <div class="panel" id="panel-sync">
+        <div class="card card-highlight">
+          <h3>☁️ Đồng bộ tự động qua JSONBin.io</h3>
+          <p class="muted-hint">
+            Sau khi setup, mỗi lần bạn bấm <strong>"💾 Lưu"</strong>, dữ liệu sẽ được đẩy lên cloud
+            và <strong>mọi thiết bị refresh sẽ thấy nội dung mới ngay</strong> — không cần tải/upload
+            file <code>data-content.js</code> nữa.
+          </p>
+          <ol class="steps">
+            <li>Vào <a href="https://jsonbin.io/login" target="_blank" rel="noopener">jsonbin.io</a> đăng ký tài khoản free.</li>
+            <li>Bấm <strong>"Create Bin"</strong> → paste nội dung gì cũng được (ví dụ <code>{"init":true}</code>) → Create.</li>
+            <li>⚠️ <strong>QUAN TRỌNG:</strong> Click icon <strong>🔒 ổ khoá</strong> trên đầu bin → bật <strong>"Public Read Access"</strong> để visitor đọc được. (Chỉ Master Key mới ghi được nên vẫn an toàn.)</li>
+            <li>Sao chép <strong>BIN ID</strong> (ID hiển thị trên đầu trang bin).</li>
+            <li>Vào tab <strong>"API Keys"</strong> trong jsonbin → sao chép <strong>X-Master-Key</strong>.</li>
+            <li>Paste 2 thông tin đó vào ô bên dưới → bấm <strong>"🚀 Test &amp; Push"</strong>.</li>
+            <li>Bấm <strong>"🩺 Kiểm tra public site đọc được không"</strong> để xác nhận bin đã PUBLIC.</li>
+            <li>Cuối cùng bấm <strong>"📥 Tải data-content.js"</strong> (cuối trang) → upload đè lên hosting <strong>1 lần duy nhất</strong>.</li>
+          </ol>
+        </div>
+
+        <div class="card">
+          <h3>🔧 Cấu hình</h3>
+          <div class="form-grid cols-2">
+            <div class="field full">
+              <label>Bin ID <span class="hint">paste từ jsonbin.io</span></label>
+              <input type="text" id="cloudBinId" placeholder="vd: 65a1b2c3d4e5f6..." autocomplete="off" spellcheck="false">
+            </div>
+            <div class="field full">
+              <label>X-Master-Key <span class="hint">chỉ admin bạn biết — KHÔNG share, KHÔNG commit lên GitHub</span></label>
+              <input type="password" id="cloudMasterKey" placeholder="$2a$10$..." autocomplete="off" spellcheck="false">
+            </div>
+            <div class="field full">
+              <label>X-Access-Key <span class="hint">tuỳ chọn — chỉ cần nếu bin để private</span></label>
+              <input type="text" id="cloudAccessKey" placeholder="bỏ trống nếu bin public" autocomplete="off" spellcheck="false">
+            </div>
+          </div>
+          <div style="display:flex; gap:10px; flex-wrap:wrap; margin-top: 14px;">
+            <button class="btn btn-primary" type="button" onclick="handleCloudTestAndPush()">🚀 Test &amp; Push lên cloud</button>
+            <button class="btn btn-outline" type="button" onclick="handleCheckPublicAccess()" title="Mô phỏng visitor truy cập bin (không kèm Master Key)">🩺 Kiểm tra public site đọc được không</button>
+            <button class="btn btn-outline" type="button" onclick="handleCloudPull()">⬇️ Pull về từ cloud</button>
+            <button class="btn btn-outline" type="button" onclick="handleCloudTest()">🔌 Test kết nối (admin)</button>
+            <button class="btn btn-danger btn-sm" type="button" onclick="handleCloudClearKey()" style="margin-left:auto;">🗑 Xoá Master Key khỏi máy này</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>📊 Trạng thái</h3>
+          <div id="cloudStatus" class="cloud-status">
+            <div class="cs-row">
+              <span class="cs-label">Bin ID:</span>
+              <span class="cs-value" id="csBinId">—</span>
+            </div>
+            <div class="cs-row">
+              <span class="cs-label">Master Key:</span>
+              <span class="cs-value" id="csMasterKey">—</span>
+            </div>
+            <div class="cs-row">
+              <span class="cs-label">Lần sync cuối:</span>
+              <span class="cs-value" id="csLastSync">Chưa đồng bộ</span>
+            </div>
+            <div class="cs-row">
+              <span class="cs-label">Auto-push khi lưu:</span>
+              <span class="cs-value" id="csAutoPush">Tắt</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
       <div class="panel" id="panel-security">
         <div class="card">
           <h3>🔐 Đổi mật khẩu</h3>
@@ -419,14 +488,19 @@
       <div class="panel" id="panel-tools">
 
         <div class="card card-highlight">
-          <h3>📤 Cập nhật website cho mọi visitor</h3>
-          <p class="muted-hint">⚠️ Các chỉnh sửa của admin chỉ lưu trong trình duyệt của bạn. Để TẤT CẢ khách thấy được, làm theo 3 bước:</p>
+          <h3>📥 Tải file data-content.js</h3>
+          <p class="muted-hint">
+            💡 <strong>Sau khi đã setup cloud sync</strong> trong tab <strong>"☁️ Đồng bộ"</strong>,
+            bạn chỉ cần upload file này lên hosting <strong>1 lần duy nhất</strong>.
+            Từ đó về sau, mỗi lần bấm <strong>"💾 Lưu"</strong> trong admin là mọi thiết bị refresh sẽ thấy ngay,
+            <strong>không cần upload file gì nữa</strong>.
+          </p>
           <ol class="steps">
-            <li>Bấm <strong>"📤 Cập nhật website"</strong> bên dưới → tải về file <code>data-content.js</code></li>
+            <li>Bấm <strong>"📥 Tải data-content.js"</strong> bên dưới</li>
             <li>Upload đè file đó vào <strong>folder gốc của website</strong> (cùng chỗ chứa <code>index.html</code>)</li>
-            <li>Refresh trang (Ctrl+Shift+R nếu vẫn thấy cũ)</li>
+            <li>Hoàn tất! Refresh trang web ở chế độ ẩn danh để kiểm tra.</li>
           </ol>
-          <button class="btn btn-success" onclick="downloadDataContent()">📤 Cập nhật website</button>
+          <button class="btn btn-success" onclick="downloadDataContent()">📥 Tải data-content.js</button>
         </div>
 
         <div class="card">
@@ -465,11 +539,14 @@
 
       <!-- Save bar -->
       <div class="save-bar">
-        <div class="info">Bấm <strong>"Cập nhật website"</strong> sau khi chỉnh xong → tải file <code>data-content.js</code> → upload lên server.</div>
+        <div class="info">
+          Bấm <strong>"💾 Lưu"</strong> sẽ tự đẩy lên cloud (nếu đã setup).
+          Vào tab <strong>"☁️ Đồng bộ"</strong> để cấu hình 1 lần đầu.
+        </div>
         <div style="display:flex; gap:8px; flex-wrap: wrap;">
-          <button class="btn btn-outline btn-sm" onclick="loadFromStorage()">↻ Tải lại</button>
-          <button class="btn btn-primary" onclick="saveAll()">💾 Lưu (admin)</button>
-          <button class="btn btn-success" onclick="downloadDataContent()">📤 Cập nhật website</button>
+          <button class="btn btn-outline btn-sm" onclick="reloadFromCloud()" title="Tải data mới nhất từ cloud (dùng khi mở admin từ thiết bị khác)">🔄 Đồng bộ từ cloud</button>
+          <button class="btn btn-primary" onclick="saveAll()">💾 Lưu</button>
+          <button class="btn btn-success" onclick="downloadDataContent()" title="Chỉ cần làm 1 lần đầu để gắn Bin ID vào public site">📥 Tải data-content.js</button>
         </div>
       </div>
 
@@ -480,6 +557,6 @@
   <div class="toast" id="toast"></div>
 
   <!-- Logic admin -->
-  <script src="js/admin.js?v=6"></script>
+  <script src="js/admin.js?v=9"></script>
 </body>
 </html>

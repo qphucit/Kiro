@@ -3,8 +3,26 @@
  *  Phụ thuộc: utils.js, data.js, theme.js, render.js
  * ========================================================= */
 
-document.addEventListener('DOMContentLoaded', () => {
-  const data = getData();
+document.addEventListener('DOMContentLoaded', async () => {
+  // 1) Ưu tiên fetch dữ liệu mới nhất từ cloud (nếu admin đã setup JSONBin)
+  //    → mọi thiết bị thấy nội dung đồng nhất, đỡ phải upload lại file.
+  // 2) Fallback: dùng SITE_DATA trong data-content.js (offline-friendly).
+  let data = getData();
+  try {
+    if (typeof hasCloudConfig === 'function' && hasCloudConfig()) {
+      const cloud = await loadFromCloud();
+      if (cloud && typeof cloud === 'object') {
+        // Merge với default để bù các key mới (nếu code thêm field mà cloud chưa có)
+        data = deepMerge(getData(), cloud);
+      }
+    }
+  } catch (e) {
+    console.warn('[main] Bỏ qua cloud, dùng file local:', e);
+  }
+
+  // Áp màu chủ đạo từ data (kể cả khi vừa fetch từ cloud)
+  if (typeof applyThemeColors === 'function') applyThemeColors(data.theme);
+
   renderProfile(data.profile);
   renderAbout(data.about);
   renderStats(data.stats);
