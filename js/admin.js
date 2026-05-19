@@ -5,10 +5,26 @@
 
 let state = null;
 
+/* ----- Self-diagnostic: cảnh báo rõ ràng nếu thiếu file ----- */
+(function selfCheck() {
+  const missing = [];
+  if (typeof login !== 'function')      missing.push('js/data.js (login)');
+  if (typeof getData !== 'function')    missing.push('js/data.js (getData)');
+  if (typeof escapeHtml !== 'function') missing.push('js/utils.js');
+  if (typeof window.SITE_DATA === 'undefined') missing.push('data-content.js');
+  if (missing.length) {
+    console.warn(
+      '%c⚠️ Thiếu file:\n  - ' + missing.join('\n  - ') +
+      '\n\nHãy upload đủ TẤT CẢ file trong folder lên server (đặc biệt là folder js/ và file data-content.js).',
+      'color:#ef4444; font-size:14px; font-weight:bold;'
+    );
+  }
+})();
+
 document.addEventListener('DOMContentLoaded', () => {
   document.getElementById('loginForm').addEventListener('submit', handleLogin);
 
-  if (isLoggedIn()) showAdmin();
+  if (typeof isLoggedIn === 'function' && isLoggedIn()) showAdmin();
   else showLogin();
 });
 
@@ -19,6 +35,13 @@ function showLogin() {
 }
 
 function showAdmin() {
+  // Nếu data.js không load được thì không thể vào admin app
+  if (typeof getData !== 'function') {
+    document.getElementById('loginError').textContent =
+      '⚠️ Thiếu file js/data.js trên server. Mở Console (F12) để xem chi tiết.';
+    document.getElementById('loginError').classList.add('show');
+    return;
+  }
   document.getElementById('loginScreen').style.display = 'none';
   document.getElementById('adminApp').classList.add('active');
   loadFromStorage();
@@ -28,7 +51,7 @@ function showAdmin() {
   bindAppearance();
   initStorageMeter();
 
-  if (isUsingDefaultPassword()) {
+  if (typeof isUsingDefaultPassword === 'function' && isUsingDefaultPassword()) {
     setTimeout(() => toast('🔐 Đang dùng mật khẩu mặc định. Nên đổi trong tab "Bảo mật"!', 'error'), 600);
   }
 }
@@ -41,7 +64,16 @@ async function handleLogin(e) {
   const btn = e.target.querySelector('.login-btn');
   btn.disabled = true; btn.textContent = '⏳ Đang kiểm tra...';
   try {
-    if (await login(u, p)) {
+    let ok;
+    if (typeof login === 'function') {
+      ok = await login(u, p);
+    } else {
+      // Fallback: data.js không load được — kiểm tra cứng admin/admin123
+      console.warn('⚠️ js/data.js không load được. Đang dùng FALLBACK login (admin/admin123).');
+      ok = (u === 'admin' && p === 'admin123');
+      if (ok) sessionStorage.setItem('personal_site_auth', '1');
+    }
+    if (ok) {
       err.classList.remove('show');
       showAdmin();
     } else {
