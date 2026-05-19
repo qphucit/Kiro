@@ -7,15 +7,15 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Pacifico&family=Poppins:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/admin.css?v=7">
+  <link rel="stylesheet" href="css/admin.css?v=8">
   <!-- Load nội dung site (data-content.js) trước khi data.js dùng tới window.SITE_DATA -->
-  <script src="data-content.js?v=7"></script>
+  <script src="data-content.js?v=8"></script>
   <!-- Admin được phép dùng localStorage làm override để xem preview chỉnh sửa -->
   <script>window.__USE_LOCAL_OVERRIDE__ = true;</script>
   <!-- Theme phải apply sớm để tránh flash -->
-  <script src="js/utils.js?v=7"></script>
-  <script src="js/data.js?v=7"></script>
-  <script src="js/theme.js?v=7"></script>
+  <script src="js/utils.js?v=8"></script>
+  <script src="js/data.js?v=8"></script>
+  <script src="js/theme.js?v=8"></script>
 </head>
 <body>
 
@@ -83,8 +83,8 @@
         </div>
         <div class="actions">
           <a href="index.html" target="_blank" class="btn btn-outline">👁 Xem trước</a>
-          <button class="btn btn-primary" onclick="saveAll()">💾 Lưu (admin)</button>
-          <button class="btn btn-success" onclick="downloadDataContent()">📤 Cập nhật website</button>
+          <button class="btn btn-primary" onclick="saveAll()">💾 Lưu</button>
+          <button class="btn btn-success" onclick="downloadDataContent()" title="Chỉ làm 1 lần đầu để setup Bin ID">📥 Tải data-content.js</button>
         </div>
       </div>
 
@@ -485,22 +485,19 @@
       <div class="panel" id="panel-tools">
 
         <div class="card card-highlight">
-          <h3>📤 Cập nhật website cho mọi visitor</h3>
+          <h3>📥 Tải file data-content.js</h3>
           <p class="muted-hint">
-            💡 <strong>Cách đơn giản (khuyên dùng):</strong> vào tab <strong>"☁️ Đồng bộ"</strong>
-            để bật cloud sync — sau đó mỗi lần bấm <strong>"💾 Lưu"</strong> là mọi thiết bị thấy ngay,
-            không cần upload file gì cả.
-          </p>
-          <p class="muted-hint">
-            ⚠️ Nếu chưa setup cloud, các chỉnh sửa chỉ lưu trong trình duyệt của bạn.
-            Để TẤT CẢ khách thấy được, làm theo 3 bước:
+            💡 <strong>Sau khi đã setup cloud sync</strong> trong tab <strong>"☁️ Đồng bộ"</strong>,
+            bạn chỉ cần upload file này lên hosting <strong>1 lần duy nhất</strong>.
+            Từ đó về sau, mỗi lần bấm <strong>"💾 Lưu"</strong> trong admin là mọi thiết bị refresh sẽ thấy ngay,
+            <strong>không cần upload file gì nữa</strong>.
           </p>
           <ol class="steps">
-            <li>Bấm <strong>"📤 Cập nhật website"</strong> bên dưới → tải về file <code>data-content.js</code></li>
+            <li>Bấm <strong>"📥 Tải data-content.js"</strong> bên dưới</li>
             <li>Upload đè file đó vào <strong>folder gốc của website</strong> (cùng chỗ chứa <code>index.html</code>)</li>
-            <li>Refresh trang (Ctrl+Shift+R nếu vẫn thấy cũ)</li>
+            <li>Hoàn tất! Refresh trang web ở chế độ ẩn danh để kiểm tra.</li>
           </ol>
-          <button class="btn btn-success" onclick="downloadDataContent()">📤 Cập nhật website</button>
+          <button class="btn btn-success" onclick="downloadDataContent()">📥 Tải data-content.js</button>
         </div>
 
         <div class="card">
@@ -539,11 +536,14 @@
 
       <!-- Save bar -->
       <div class="save-bar">
-        <div class="info">Bấm <strong>"Cập nhật website"</strong> sau khi chỉnh xong → tải file <code>data-content.js</code> → upload lên server.</div>
+        <div class="info">
+          Bấm <strong>"💾 Lưu"</strong> sẽ tự đẩy lên cloud (nếu đã setup).
+          Vào tab <strong>"☁️ Đồng bộ"</strong> để cấu hình 1 lần đầu.
+        </div>
         <div style="display:flex; gap:8px; flex-wrap: wrap;">
-          <button class="btn btn-outline btn-sm" onclick="loadFromStorage()">↻ Tải lại</button>
-          <button class="btn btn-primary" onclick="saveAll()">💾 Lưu (admin)</button>
-          <button class="btn btn-success" onclick="downloadDataContent()">📤 Cập nhật website</button>
+          <button class="btn btn-outline btn-sm" onclick="reloadFromCloud()" title="Tải data mới nhất từ cloud (dùng khi mở admin từ thiết bị khác)">🔄 Đồng bộ từ cloud</button>
+          <button class="btn btn-primary" onclick="saveAll()">💾 Lưu</button>
+          <button class="btn btn-success" onclick="downloadDataContent()" title="Chỉ cần làm 1 lần đầu để gắn Bin ID vào public site">📥 Tải data-content.js</button>
         </div>
       </div>
 
@@ -554,6 +554,6 @@
   <div class="toast" id="toast"></div>
 
   <!-- Logic admin -->
-  <script src="js/admin.js?v=7"></script>
+  <script src="js/admin.js?v=8"></script>
 </body>
 </html>
