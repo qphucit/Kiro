@@ -697,6 +697,7 @@ function bindAppearance() {
       // Nếu chọn light/dark thì cũng set override cho session hiện tại
       if (r.value === 'light' || r.value === 'dark') setTheme(r.value);
       refreshThemeToggle();
+      updateThemePreviewLabel();
       updateRawJson();
       toast('✅ Đã đổi chế độ mặc định: ' + r.value);
     });
@@ -753,6 +754,12 @@ function syncAppearance() {
   }
   // Đảm bảo đã áp các màu vào CSS
   applyThemeColors(state.theme);
+  updateThemePreviewLabel();
+}
+
+function updateThemePreviewLabel() {
+  const el = document.getElementById('tpModeName');
+  if (el) el.textContent = getTheme() === 'dark' ? 'tối' : 'sáng';
 }
 
 function onColorChange(i, hex) {
@@ -773,5 +780,6 @@ function applyPalette(idx) {
 function resetThemeOverride() {
   clearThemeOverride();
   refreshThemeToggle();
+  updateThemePreviewLabel();
   toast('↻ Đã xoá override. Hiện đang dùng mode mặc định.');
 }

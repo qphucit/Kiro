@@ -7,11 +7,11 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Pacifico&family=Poppins:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/admin.css">
+  <link rel="stylesheet" href="css/admin.css?v=4">
   <!-- Theme phải apply sớm để tránh flash -->
-  <script src="js/utils.js"></script>
-  <script src="js/data.js"></script>
-  <script src="js/theme.js"></script>
+  <script src="js/utils.js?v=4"></script>
+  <script src="js/data.js?v=4"></script>
+  <script src="js/theme.js?v=4"></script>
 </head>
 <body>
 
@@ -354,6 +354,31 @@
         </div>
 
         <div class="card">
+          <h3>👁 Xem trước trực tiếp <span class="badge">Live</span></h3>
+          <p class="muted-hint">Khu vực dưới sẽ đổi màu/nền NGAY khi bạn chỉnh. Nếu không đổi → hãy nhấn <strong>Ctrl + Shift + R</strong> (hard reload) để xoá cache.</p>
+          <div class="theme-preview">
+            <div class="tp-row">
+              <span class="tp-swatch" style="background:var(--accent-1)" title="Accent 1"></span>
+              <span class="tp-swatch" style="background:var(--accent-2)" title="Accent 2"></span>
+              <span class="tp-swatch" style="background:var(--accent-3)" title="Accent 3"></span>
+              <span class="tp-swatch" style="background:var(--accent-4)" title="Accent 4"></span>
+            </div>
+            <div class="tp-row">
+              <button class="btn btn-primary btn-sm" type="button">Nút chính</button>
+              <button class="btn btn-outline btn-sm" type="button">Nút phụ</button>
+              <span class="tp-pill">Badge</span>
+            </div>
+            <div class="tp-bar"><div class="tp-bar-fill"></div></div>
+            <div class="tp-card">
+              <div class="tp-text">
+                <h4>Tiêu đề mẫu <span class="tp-grad">gradient</span></h4>
+                <p>Đoạn văn mẫu để bạn xem màu nền (var(--bg-card)) và chữ (var(--text)) ở chế độ <strong id="tpModeName">sáng</strong>.</p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
           <h3>Bảng màu sẵn có</h3>
           <p class="muted-hint">Bấm để áp dụng nhanh.</p>
           <div class="palettes" id="palettes"></div>
@@ -437,6 +462,6 @@
   <div class="toast" id="toast"></div>
 
   <!-- Logic admin -->
-  <script src="js/admin.js"></script>
+  <script src="js/admin.js?v=4"></script>
 </body>
 </html>

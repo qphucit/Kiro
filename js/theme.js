@@ -33,6 +33,7 @@
       btn.addEventListener('click', () => {
         toggleTheme();
         refreshThemeToggle();
+        if (typeof updateThemePreviewLabel === 'function') updateThemePreviewLabel();
       });
     });
   });
