@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Hồ Sơ Cá Nhân</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Pacifico&family=Poppins:wght@300;400;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <!-- Animated background -->
+  <div class="bg-blobs">
+    <div class="blob b1"></div>
+    <div class="blob b2"></div>
+    <div class="blob b3"></div>
+    <div class="blob b4"></div>
+  </div>
+
+  <!-- ====== NAVBAR ====== -->
+  <nav>
+    <div class="logo" id="logo">Logo</div>
+    <ul id="navList">
+      <li><a href="#home">Trang chủ</a></li>
+      <li><a href="#about">Về tôi</a></li>
+      <li><a href="#skills">Kỹ năng</a></li>
+      <li><a href="#experience">Kinh nghiệm</a></li>
+      <li><a href="#hobbies">Sở thích</a></li>
+      <li><a href="#contact">Liên hệ</a></li>
+      <li><a href="admin.html" class="admin-link">⚙️ Admin</a></li>
+    </ul>
+    <button class="menu-toggle" onclick="document.getElementById('navList').classList.toggle('open')">☰</button>
+  </nav>
+
+  <!-- ====== HERO ====== -->
+  <section class="hero" id="home">
+    <div class="hero-text">
+      <span class="greeting" id="hero-greeting"></span>
+      <h1>Tôi là <span class="gradient" id="hero-name"></span></h1>
+      <div class="role" id="hero-role"></div>
+      <p id="hero-bio"></p>
+      <div class="hero-buttons">
+        <a href="#contact" class="btn btn-primary">📩 Liên hệ ngay</a>
+        <a href="#about" class="btn btn-outline">📄 Xem hồ sơ</a>
+      </div>
+    </div>
+    <div class="hero-avatar">
+      <div class="avatar-ring">
+        <div class="avatar-inner" id="hero-avatar"></div>
+      </div>
+      <!-- Badges sẽ được render bằng JS -->
+    </div>
+  </section>
+
+  <!-- ====== ABOUT ====== -->
+  <section id="about">
+    <div class="section-title">
+      <small>VỀ TÔI</small>
+      <h2>Một chút về <span class="gradient">bản thân</span></h2>
+    </div>
+    <div class="about-grid">
+      <div class="about-card">
+        <h3 id="about-title"></h3>
+        <p id="about-text1"></p>
+        <p id="about-text2"></p>
+      </div>
+      <div class="about-card">
+        <h3>📋 Thông tin cá nhân</h3>
+        <ul class="info-list" id="info-list"></ul>
+      </div>
+    </div>
+
+    <div class="stats" id="stats"></div>
+  </section>
+
+  <!-- ====== SKILLS ====== -->
+  <section id="skills">
+    <div class="section-title">
+      <small>KỸ NĂNG</small>
+      <h2>Những thứ tôi <span class="gradient">làm tốt</span></h2>
+    </div>
+    <div class="skills-grid" id="skills-grid"></div>
+  </section>
+
+  <!-- ====== EXPERIENCE ====== -->
+  <section id="experience">
+    <div class="section-title">
+      <small>HÀNH TRÌNH</small>
+      <h2>Kinh nghiệm &amp; <span class="gradient">Học vấn</span></h2>
+    </div>
+    <div class="timeline" id="timeline"></div>
+  </section>
+
+  <!-- ====== HOBBIES ====== -->
+  <section id="hobbies">
+    <div class="section-title">
+      <small>SỞ THÍCH</small>
+      <h2>Khi tôi <span class="gradient">không code</span></h2>
+    </div>
+    <div class="hobbies" id="hobbies-grid"></div>
+  </section>
+
+  <!-- ====== CONTACT ====== -->
+  <section id="contact">
+    <div class="section-title">
+      <small>LIÊN HỆ</small>
+      <h2>Hãy <span class="gradient">kết nối</span> với tôi</h2>
+    </div>
+    <div class="contact-wrap">
+      <div class="contact-info">
+        <h3 id="contact-title"></h3>
+        <p id="contact-desc"></p>
+        <ul id="contact-list"></ul>
+        <div class="socials" id="socials"></div>
+      </div>
+      <form class="contact-form" onsubmit="handleSubmit(event)">
+        <div class="form-group">
+          <label for="name">Họ tên</label>
+          <input type="text" id="name" placeholder="Tên của bạn" required>
+        </div>
+        <div class="form-group">
+          <label for="email">Email</label>
+          <input type="email" id="email" placeholder="email@example.com" required>
+        </div>
+        <div class="form-group">
+          <label for="subject">Chủ đề</label>
+          <input type="text" id="subject" placeholder="Bạn muốn nói về điều gì?" required>
+        </div>
+        <div class="form-group">
+          <label for="message">Tin nhắn</label>
+          <textarea id="message" placeholder="Nội dung tin nhắn..." required></textarea>
+        </div>
+        <button type="submit" class="btn btn-primary" style="width:100%; justify-content:center;">
+          ✉️ Gửi tin nhắn
+        </button>
+      </form>
+    </div>
+  </section>
+
+  <!-- ====== FOOTER ====== -->
+  <footer>
+    <p id="footer-text"></p>
+  </footer>
+
+  <!-- Scripts -->
+  <script src="js/data.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>
