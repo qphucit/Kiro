@@ -7,15 +7,15 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Pacifico&family=Poppins:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/admin.css?v=8">
+  <link rel="stylesheet" href="css/admin.css?v=9">
   <!-- Load nội dung site (data-content.js) trước khi data.js dùng tới window.SITE_DATA -->
-  <script src="data-content.js?v=8"></script>
+  <script src="data-content.js?v=9"></script>
   <!-- Admin được phép dùng localStorage làm override để xem preview chỉnh sửa -->
   <script>window.__USE_LOCAL_OVERRIDE__ = true;</script>
   <!-- Theme phải apply sớm để tránh flash -->
-  <script src="js/utils.js?v=8"></script>
-  <script src="js/data.js?v=8"></script>
-  <script src="js/theme.js?v=8"></script>
+  <script src="js/utils.js?v=9"></script>
+  <script src="js/data.js?v=9"></script>
+  <script src="js/theme.js?v=9"></script>
 </head>
 <body>
 
@@ -402,11 +402,13 @@
           </p>
           <ol class="steps">
             <li>Vào <a href="https://jsonbin.io/login" target="_blank" rel="noopener">jsonbin.io</a> đăng ký tài khoản free.</li>
-            <li>Bấm <strong>"Create Bin"</strong> → paste nội dung gì cũng được (ví dụ <code>{}</code>) → Create.</li>
+            <li>Bấm <strong>"Create Bin"</strong> → paste nội dung gì cũng được (ví dụ <code>{"init":true}</code>) → Create.</li>
+            <li>⚠️ <strong>QUAN TRỌNG:</strong> Click icon <strong>🔒 ổ khoá</strong> trên đầu bin → bật <strong>"Public Read Access"</strong> để visitor đọc được. (Chỉ Master Key mới ghi được nên vẫn an toàn.)</li>
             <li>Sao chép <strong>BIN ID</strong> (ID hiển thị trên đầu trang bin).</li>
             <li>Vào tab <strong>"API Keys"</strong> trong jsonbin → sao chép <strong>X-Master-Key</strong>.</li>
-            <li>Paste 2 thông tin đó vào ô bên dưới → bấm <strong>"Test &amp; Push"</strong>.</li>
-            <li>Cuối cùng bấm <strong>"📤 Cập nhật website"</strong> để upload <code>data-content.js</code> (đã chứa Bin ID) lên hosting <strong>1 lần duy nhất</strong>.</li>
+            <li>Paste 2 thông tin đó vào ô bên dưới → bấm <strong>"🚀 Test &amp; Push"</strong>.</li>
+            <li>Bấm <strong>"🩺 Kiểm tra public site đọc được không"</strong> để xác nhận bin đã PUBLIC.</li>
+            <li>Cuối cùng bấm <strong>"📥 Tải data-content.js"</strong> (cuối trang) → upload đè lên hosting <strong>1 lần duy nhất</strong>.</li>
           </ol>
         </div>
 
@@ -428,8 +430,9 @@
           </div>
           <div style="display:flex; gap:10px; flex-wrap:wrap; margin-top: 14px;">
             <button class="btn btn-primary" type="button" onclick="handleCloudTestAndPush()">🚀 Test &amp; Push lên cloud</button>
+            <button class="btn btn-outline" type="button" onclick="handleCheckPublicAccess()" title="Mô phỏng visitor truy cập bin (không kèm Master Key)">🩺 Kiểm tra public site đọc được không</button>
             <button class="btn btn-outline" type="button" onclick="handleCloudPull()">⬇️ Pull về từ cloud</button>
-            <button class="btn btn-outline" type="button" onclick="handleCloudTest()">🔌 Chỉ test kết nối</button>
+            <button class="btn btn-outline" type="button" onclick="handleCloudTest()">🔌 Test kết nối (admin)</button>
             <button class="btn btn-danger btn-sm" type="button" onclick="handleCloudClearKey()" style="margin-left:auto;">🗑 Xoá Master Key khỏi máy này</button>
           </div>
         </div>
@@ -554,6 +557,6 @@
   <div class="toast" id="toast"></div>
 
   <!-- Logic admin -->
-  <script src="js/admin.js?v=8"></script>
+  <script src="js/admin.js?v=9"></script>
 </body>
 </html>

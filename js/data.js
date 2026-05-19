@@ -393,7 +393,12 @@ async function loadFromCloud(cfg) {
   try {
     const res = await fetch(url, { headers, cache: 'no-store' });
     if (!res.ok) {
-      console.warn('[cloud] Load failed:', res.status, await safeText(res));
+      const errBody = await safeText(res);
+      const hint = res.status === 401
+        ? '⚠️ Bin đang PRIVATE và public site không có Master Key. Vào jsonbin.io → mở khoá bin sang PUBLIC để visitor đọc được.'
+        : '';
+      console.warn(`%c[cloud] Load failed: HTTP ${res.status}\n${hint}\nResponse: ${errBody}`,
+        'color:#ef4444; font-weight:bold;');
       return null;
     }
     const json = await res.json();
@@ -401,6 +406,32 @@ async function loadFromCloud(cfg) {
   } catch (err) {
     console.warn('[cloud] Network error khi load:', err);
     return null;
+  }
+}
+
+/**
+ * Test xem bin có public không — gửi GET KHÔNG kèm bất kỳ key nào,
+ * mô phỏng đúng cách trang public truy cập.
+ * @returns {Promise<{ok:boolean, status:number, error?:string}>}
+ */
+async function testPublicAccess(binId) {
+  if (!binId) return { ok: false, status: 0, error: 'Chưa có Bin ID.' };
+  const url = `${JSONBIN_BASE}/${encodeURIComponent(binId)}/latest?meta=false`;
+  try {
+    const res = await fetch(url, { cache: 'no-store' }); // KHÔNG kèm header auth
+    if (res.ok) return { ok: true, status: res.status };
+    if (res.status === 401 || res.status === 403) {
+      return {
+        ok: false, status: res.status,
+        error: 'Bin đang PRIVATE — visitor không đọc được. Vào jsonbin.io → click 🔒 cạnh tên bin → chuyển sang PUBLIC.'
+      };
+    }
+    if (res.status === 404) {
+      return { ok: false, status: 404, error: 'Bin ID không tồn tại. Kiểm tra lại.' };
+    }
+    return { ok: false, status: res.status, error: `HTTP ${res.status} — ${await safeText(res)}` };
+  } catch (err) {
+    return { ok: false, status: 0, error: 'Network error: ' + (err.message || err) };
   }
 }
 

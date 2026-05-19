@@ -1065,6 +1065,64 @@ async function handleCloudTest() {
   else      toast('❌ ' + r.error, 'error');
 }
 
+/** ⭐ Kiểm tra xem visitor (không có key) có đọc được bin không. */
+async function handleCheckPublicAccess() {
+  const cfg = getCloudConfig();
+  if (!cfg.binId) return toast('❌ Hãy nhập Bin ID trước.', 'error');
+  toast('🩺 Đang kiểm tra public access...');
+  const r = await testPublicAccess(cfg.binId);
+  if (r.ok) {
+    showPublicAccessOK();
+  } else {
+    showPublicAccessFail(r);
+  }
+}
+
+function showPublicAccessOK() {
+  const modal = document.createElement('div');
+  modal.className = 'modal-overlay';
+  modal.innerHTML = `
+    <div class="modal" style="max-width: 500px;">
+      <h3 style="color:#10b981;">✅ Public site đọc được bin!</h3>
+      <p>Visitor vào website sẽ thấy nội dung mới nhất từ cloud.</p>
+      <p class="muted-hint">Nếu visitor vẫn thấy data cũ → bảo họ nhấn <strong>Ctrl+Shift+R</strong> để xoá cache.</p>
+      <div style="text-align:right; margin-top:18px;">
+        <button class="btn btn-primary" onclick="this.closest('.modal-overlay').remove()">Đã hiểu</button>
+      </div>
+    </div>
+  `;
+  document.body.appendChild(modal);
+}
+
+function showPublicAccessFail(result) {
+  const isPrivate = result.status === 401 || result.status === 403;
+  const modal = document.createElement('div');
+  modal.className = 'modal-overlay';
+  modal.innerHTML = `
+    <div class="modal" style="max-width: 580px;">
+      <h3 style="color:#ef4444;">⚠️ Public site KHÔNG đọc được bin!</h3>
+      <p><strong>Đây là lý do data không cập nhật trên website.</strong></p>
+      <p class="muted-hint">Lỗi: ${escapeHtml(result.error || 'Không rõ')}</p>
+      ${isPrivate ? `
+        <p style="margin-top:14px;"><strong>Cách fix (1 phút):</strong></p>
+        <ol class="steps">
+          <li>Vào <a href="https://jsonbin.io/app/bins" target="_blank" rel="noopener">jsonbin.io/app/bins</a></li>
+          <li>Click vào bin của bạn</li>
+          <li>Tìm icon <strong>🔒 ổ khoá</strong> ở góc trên phải (cạnh nút Save Bin)</li>
+          <li>Click vào → bật <strong>"Public Read Access"</strong></li>
+          <li>Quay lại đây → bấm <strong>"🩺 Kiểm tra"</strong> lại để xác nhận</li>
+        </ol>
+        <p class="muted-hint">💡 Khi bin PUBLIC: ai cũng đọc được, nhưng vẫn cần Master Key để ghi (an toàn).</p>
+      ` : ''}
+      <div style="text-align:right; margin-top:18px; display:flex; gap:10px; justify-content:flex-end; flex-wrap:wrap;">
+        <a href="https://jsonbin.io/app/bins" target="_blank" rel="noopener" class="btn btn-success">🔗 Mở jsonbin.io</a>
+        <button class="btn btn-outline" onclick="this.closest('.modal-overlay').remove()">Đóng</button>
+      </div>
+    </div>
+  `;
+  document.body.appendChild(modal);
+}
+
 async function handleCloudTestAndPush() {
   const cfg = getCloudConfig();
   if (!cfg.binId)     return toast('❌ Hãy nhập Bin ID trước.', 'error');
@@ -1076,13 +1134,22 @@ async function handleCloudTestAndPush() {
 
   toast('🚀 Đang đẩy lên cloud...');
   const r = await saveToCloud(state, cfg);
-  if (r.ok) {
-    syncCloudUI();
-    toast('✅ Push thành công!');
-    // Lần đầu setup → nhắc upload data-content.js để public site biết binId
-    showFirstSetupModal();
-  } else {
+  if (!r.ok) {
     toast('❌ ' + r.error, 'error');
+    return;
+  }
+
+  syncCloudUI();
+  toast('✅ Push thành công!');
+
+  // ⭐ Kiểm tra ngay xem visitor có đọc được bin không
+  const pub = await testPublicAccess(cfg.binId);
+  if (!pub.ok) {
+    // Bin private → nhắc user chuyển public
+    showPublicAccessFail(pub);
+  } else {
+    // Bin OK → nhắc upload data-content.js (lần đầu)
+    showFirstSetupModal();
   }
 }
 
