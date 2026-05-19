@@ -100,13 +100,34 @@ function formatBytes(bytes) {
   return bytes.toFixed(i === 0 ? 0 : 1) + ' ' + units[i];
 }
 
-/* ---------- Hash mật khẩu (SHA-256, dùng Web Crypto) ---------- */
+/* ---------- Hash mật khẩu ----------
+ * Ưu tiên SHA-256 qua Web Crypto. Khi mở qua file:// (Chrome/Firefox)
+ * thì crypto.subtle = undefined → fallback sang djb2 (đủ cho demo
+ * client-side, KHÔNG dùng cho hệ thống thật).
+ * Hash có prefix 's256:' hoặc 'djb2:' để biết loại khi compare.
+ */
 async function hashPassword(plain) {
-  const enc = new TextEncoder().encode(plain);
-  const buf = await crypto.subtle.digest('SHA-256', enc);
-  return Array.from(new Uint8Array(buf))
-    .map(b => b.toString(16).padStart(2, '0'))
-    .join('');
+  try {
+    if (typeof crypto !== 'undefined' && crypto.subtle && crypto.subtle.digest) {
+      const enc = new TextEncoder().encode(plain);
+      const buf = await crypto.subtle.digest('SHA-256', enc);
+      const hex = Array.from(new Uint8Array(buf))
+        .map(b => b.toString(16).padStart(2, '0')).join('');
+      return 's256:' + hex;
+    }
+  } catch (e) {
+    console.warn('crypto.subtle không khả dụng, dùng fallback hash.', e);
+  }
+  return 'djb2:' + djb2Hex(plain);
+}
+
+/** djb2 hash (32-bit) — fallback khi không có Web Crypto */
+function djb2Hex(str) {
+  let h = 5381;
+  for (let i = 0; i < str.length; i++) {
+    h = (((h << 5) + h) + str.charCodeAt(i)) | 0;
+  }
+  return (h >>> 0).toString(16).padStart(8, '0');
 }
 
 /* ---------- Path get/set ---------- */

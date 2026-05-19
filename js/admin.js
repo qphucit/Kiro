@@ -24,6 +24,7 @@ function showAdmin() {
   loadFromStorage();
   bindTabs();
   bindSimpleFields();
+  bindLiveRebinds();
   initStorageMeter();
 
   if (isUsingDefaultPassword()) {
@@ -43,8 +44,13 @@ async function handleLogin(e) {
       err.classList.remove('show');
       showAdmin();
     } else {
+      err.textContent = '❌ Sai tài khoản hoặc mật khẩu!';
       err.classList.add('show');
     }
+  } catch (ex) {
+    console.error(ex);
+    err.textContent = '⚠️ Lỗi: ' + (ex && ex.message ? ex.message : ex);
+    err.classList.add('show');
   } finally {
     btn.disabled = false; btn.textContent = '🚀 Đăng nhập';
   }
@@ -122,6 +128,16 @@ function syncFieldsFromState() {
     if (el.type === 'checkbox') el.checked = !!v;
     else el.value = v ?? '';
   });
+}
+
+/* Listener phụ: chạy SAU bindSimpleFields (state đã update),
+   để các side-effect (như cập nhật preview avatar) thấy giá trị mới. */
+function bindLiveRebinds() {
+  const avatarInput = document.querySelector('[data-bind="profile.avatar"]');
+  if (avatarInput && !avatarInput._liveBound) {
+    avatarInput.addEventListener('input', renderAvatarPicker);
+    avatarInput._liveBound = true;
+  }
 }
 
 /* ============== AVATAR (Hero — emoji + upload) ============== */
