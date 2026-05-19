@@ -12,6 +12,11 @@ const STORAGE_KEY    = 'personal_site_data';
 const AUTH_KEY       = 'personal_site_auth';
 const PASSWORD_KEY   = 'personal_site_pwd';   // sha256 mật khẩu (sau khi đổi)
 const THEME_KEY      = 'personal_site_theme'; // 'light' | 'dark'
+const CLOUD_KEY_LS   = 'personal_site_cloud_master_key'; // X-Master-Key (chỉ admin)
+const CLOUD_LAST_LS  = 'personal_site_cloud_last_sync';  // ISO time lần sync cuối
+
+/* JSONBin.io endpoint — free tier ~10k requests/tháng, đủ dùng cho site cá nhân */
+const JSONBIN_BASE = 'https://api.jsonbin.io/v3/b';
 
 /* ----- Tài khoản admin mặc định (đổi qua admin panel) ----- */
 const ADMIN_USER = 'admin';
@@ -140,6 +145,16 @@ const HARDCODED_DEFAULT = {
       accent3: '#4ade80',   // Xanh lá
       accent4: '#ffd166'    // Vàng
     }
+  },
+
+  /* ----- Cấu hình đồng bộ cloud (JSONBin.io) -----
+   *  Khi `binId` được điền → trang public sẽ ưu tiên fetch dữ liệu mới
+   *  nhất từ jsonbin.io, fallback về file data-content.js nếu lỗi mạng.
+   *  Chỉ cần điền 1 lần qua admin → tải data-content.js → upload lên hosting.
+   *  Từ đó về sau, admin lưu là mọi thiết bị thấy ngay (không cần upload nữa). */
+  remote: {
+    binId: '',       // ID của bin trên jsonbin.io (lấy từ URL khi tạo bin)
+    accessKey: ''    // X-Access-Key (chỉ cần nếu bin private — bin public bỏ trống)
   }
 };
 
@@ -318,4 +333,120 @@ function applyThemeColors(themeData) {
   if (c.accent2) root.style.setProperty('--accent-2', c.accent2);
   if (c.accent3) root.style.setProperty('--accent-3', c.accent3);
   if (c.accent4) root.style.setProperty('--accent-4', c.accent4);
+}
+
+
+
+/* =========================================================
+ *  CLOUD SYNC — JSONBin.io
+ *  - Trang public: chỉ GET (read-only, không cần master key)
+ *  - Admin: GET / PUT (cần master key → lưu trong localStorage admin)
+ * ========================================================= */
+
+/** Lấy master key (X-Master-Key) — chỉ admin có. */
+function getCloudMasterKey() {
+  try { return localStorage.getItem(CLOUD_KEY_LS) || ''; } catch (e) { return ''; }
+}
+
+/** Lưu master key vào localStorage admin. */
+function setCloudMasterKey(key) {
+  try {
+    if (key) localStorage.setItem(CLOUD_KEY_LS, key);
+    else     localStorage.removeItem(CLOUD_KEY_LS);
+    return true;
+  } catch (e) { return false; }
+}
+
+/** Đọc binId/accessKey từ data hiện tại. */
+function getCloudConfig() {
+  const d = getData();
+  return {
+    binId:     (d.remote && d.remote.binId)     || '',
+    accessKey: (d.remote && d.remote.accessKey) || '',
+    masterKey: getCloudMasterKey(),
+    lastSync:  localStorage.getItem(CLOUD_LAST_LS) || ''
+  };
+}
+
+/** Có cấu hình cloud chưa? */
+function hasCloudConfig() {
+  const c = getCloudConfig();
+  return !!c.binId;
+}
+
+/**
+ * Fetch dữ liệu mới nhất từ JSONBin.
+ * @param {{binId:string, accessKey?:string, masterKey?:string}} cfg
+ * @returns {Promise<object|null>} record (object SITE_DATA) hoặc null nếu lỗi
+ */
+async function loadFromCloud(cfg) {
+  cfg = cfg || getCloudConfig();
+  if (!cfg.binId) return null;
+
+  const headers = {};
+  // Nếu bin private → cần access key hoặc master key. Bin public thì không.
+  if (cfg.accessKey) headers['X-Access-Key'] = cfg.accessKey;
+  if (cfg.masterKey) headers['X-Master-Key'] = cfg.masterKey;
+
+  // ?meta=false → trả về thẳng record, không bọc { record, metadata }
+  const url = `${JSONBIN_BASE}/${encodeURIComponent(cfg.binId)}/latest?meta=false`;
+  try {
+    const res = await fetch(url, { headers, cache: 'no-store' });
+    if (!res.ok) {
+      console.warn('[cloud] Load failed:', res.status, await safeText(res));
+      return null;
+    }
+    const json = await res.json();
+    return json;
+  } catch (err) {
+    console.warn('[cloud] Network error khi load:', err);
+    return null;
+  }
+}
+
+/**
+ * Đẩy dữ liệu lên JSONBin (PUT — ghi đè).
+ * @param {object} data — toàn bộ object SITE_DATA
+ * @param {{binId:string, masterKey:string}} cfg
+ * @returns {Promise<{ok:boolean, error?:string}>}
+ */
+async function saveToCloud(data, cfg) {
+  cfg = cfg || getCloudConfig();
+  if (!cfg.binId)     return { ok: false, error: 'Chưa điền Bin ID.' };
+  if (!cfg.masterKey) return { ok: false, error: 'Chưa điền Master Key (cần để ghi).' };
+
+  const url = `${JSONBIN_BASE}/${encodeURIComponent(cfg.binId)}`;
+  try {
+    const res = await fetch(url, {
+      method: 'PUT',
+      headers: {
+        'Content-Type':  'application/json',
+        'X-Master-Key':  cfg.masterKey,
+        // Cho phép cả khi bin private — đỡ lỗi 401
+        'X-Bin-Versioning': 'false'
+      },
+      body: JSON.stringify(data)
+    });
+    if (!res.ok) {
+      const txt = await safeText(res);
+      return { ok: false, error: `HTTP ${res.status} — ${txt || res.statusText}` };
+    }
+    localStorage.setItem(CLOUD_LAST_LS, new Date().toISOString());
+    return { ok: true };
+  } catch (err) {
+    return { ok: false, error: 'Network error: ' + (err.message || err) };
+  }
+}
+
+/** Test kết nối: thử GET một lần, trả về { ok, error?, data? } */
+async function testCloud(cfg) {
+  cfg = cfg || getCloudConfig();
+  if (!cfg.binId) return { ok: false, error: 'Chưa điền Bin ID.' };
+  const data = await loadFromCloud(cfg);
+  if (data === null) return { ok: false, error: 'Không đọc được bin (kiểm tra Bin ID + quyền).' };
+  return { ok: true, data };
+}
+
+async function safeText(res) {
+  try { return await res.text(); } catch (e) { return ''; }
 }

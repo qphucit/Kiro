@@ -626,3 +626,38 @@ body {
   border: 1px solid var(--border);
 }
 .modal .muted-hint { margin-top: 14px; }
+
+
+
+/* ====== Cloud Sync status panel ====== */
+.cloud-status {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  background: var(--bg-soft);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 14px 16px;
+}
+.cloud-status .cs-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  font-size: 14px;
+}
+.cloud-status .cs-label {
+  color: var(--text-soft);
+  font-weight: 500;
+}
+.cloud-status .cs-value {
+  color: var(--text);
+  font-family: 'SFMono-Regular', Menlo, Consolas, monospace;
+  font-size: 13px;
+  word-break: break-all;
+  text-align: right;
+}
+.cloud-status .cs-value.ok    { color: #10b981; font-weight: 600; }
+.cloud-status .cs-value.warn  { color: #f59e0b; font-weight: 600; }
+.cloud-status .cs-value.error { color: #ef4444; font-weight: 600; }

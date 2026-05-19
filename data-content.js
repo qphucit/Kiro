@@ -95,5 +95,15 @@ window.SITE_DATA = {
       accent3: '#4ade80',
       accent4: '#ffd166'
     }
+  },
+
+  /* ----- Đồng bộ qua JSONBin.io (điền trong tab "Đồng bộ" của admin) -----
+   *  Khi `binId` được điền và file này được upload 1 lần lên hosting,
+   *  trang public sẽ TỰ ĐỘNG fetch nội dung mới nhất từ cloud.
+   *  Từ đó mỗi lần admin "💾 Lưu" là mọi thiết bị refresh thấy ngay,
+   *  KHÔNG cần upload lại file này nữa. */
+  remote: {
+    binId: '',       // ví dụ: "65a1b2c3d4e5f6..."
+    accessKey: ''    // chỉ cần nếu bin private — bin public bỏ trống
   }
 };

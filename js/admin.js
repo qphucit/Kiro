@@ -49,6 +49,7 @@ function showAdmin() {
   bindSimpleFields();
   bindLiveRebinds();
   bindAppearance();
+  bindCloudInputs();
   initStorageMeter();
 
   if (typeof isUsingDefaultPassword === 'function' && isUsingDefaultPassword()) {
@@ -109,6 +110,7 @@ function loadFromStorage() {
   renderSocials();
   renderAvatarPicker();
   syncAppearance();
+  syncCloudUI();
   updateRawJson();
   updateStorageMeter();
 }
@@ -133,6 +135,7 @@ function bindTabs() {
         gallery:    ['Thư viện ảnh',       'Bộ sưu tập ảnh trên trang chủ'],
         contact:    ['Liên hệ',            'Email, điện thoại, mạng xã hội & footer'],
         appearance: ['Giao diện',          'Bảng màu và chế độ sáng / tối'],
+        sync:       ['Đồng bộ',            'Tự động đẩy nội dung lên cloud cho mọi thiết bị'],
         security:   ['Bảo mật',            'Đổi mật khẩu admin'],
         tools:      ['Công cụ',            'Sao lưu, khôi phục và xem dữ liệu thô']
       };
@@ -635,13 +638,31 @@ async function handleChangePassword(e) {
 }
 
 /* ============== Save / Reset / Export / Import ============== */
-function saveAll() {
+async function saveAll() {
   const res = saveData(state);
-  if (res.ok) {
-    updateStorageMeter();
-    toast('✅ Đã lưu vào trình duyệt. Bấm "📤 Cập nhật website" để áp dụng cho tất cả mọi người.');
-  } else {
+  if (!res.ok) {
     toast('❌ ' + res.error, 'error');
+    return;
+  }
+  updateStorageMeter();
+
+  // Auto-push lên cloud nếu admin đã setup binId + masterKey
+  const cfg = getCloudConfig();
+  if (cfg.binId && cfg.masterKey) {
+    toast('☁️ Đang đẩy lên cloud...');
+    const r = await saveToCloud(state, cfg);
+    if (r.ok) {
+      syncCloudUI();
+      toast('✅ Đã lưu + đẩy lên cloud. Mọi thiết bị refresh là thấy ngay!');
+    } else {
+      toast('⚠️ Lưu local OK, nhưng cloud lỗi: ' + r.error, 'error');
+    }
+  } else {
+    toast('✅ Đã lưu vào trình duyệt. ' +
+          (cfg.binId
+            ? '⚠️ Thiếu Master Key — chưa đẩy lên cloud. Vào tab "Đồng bộ" để nhập.'
+            : 'Bấm "📤 Cập nhật website" để áp dụng cho mọi người (hoặc bật cloud sync trong tab "Đồng bộ").'),
+          cfg.binId ? 'error' : undefined);
   }
 }
 
@@ -867,4 +888,154 @@ function resetThemeOverride() {
   refreshThemeToggle();
   updateThemePreviewLabel();
   toast('↻ Đã xoá override. Hiện đang dùng mode mặc định.');
+}
+
+
+
+/* =========================================================
+ *  CLOUD SYNC (tab "Đồng bộ")
+ * ========================================================= */
+
+function bindCloudInputs() {
+  const binId  = document.getElementById('cloudBinId');
+  const master = document.getElementById('cloudMasterKey');
+  const access = document.getElementById('cloudAccessKey');
+  if (!binId) return; // panel chưa có (phòng trường hợp HTML cũ)
+
+  // binId / accessKey lưu vào state.remote (sẽ đi vào data-content.js khi export)
+  if (!binId._bound) {
+    binId.addEventListener('input', () => {
+      if (!state.remote) state.remote = { binId: '', accessKey: '' };
+      state.remote.binId = binId.value.trim();
+      updateRawJson();
+      syncCloudUI();
+    });
+    binId._bound = true;
+  }
+  if (!access._bound) {
+    access.addEventListener('input', () => {
+      if (!state.remote) state.remote = { binId: '', accessKey: '' };
+      state.remote.accessKey = access.value.trim();
+      updateRawJson();
+      syncCloudUI();
+    });
+    access._bound = true;
+  }
+  // master key chỉ lưu vào localStorage admin (không đi vào file public)
+  if (!master._bound) {
+    master.addEventListener('input', () => {
+      setCloudMasterKey(master.value.trim());
+      syncCloudUI();
+    });
+    master._bound = true;
+  }
+}
+
+/** Đồng bộ giá trị form + status panel từ state + localStorage. */
+function syncCloudUI() {
+  const binIdEl  = document.getElementById('cloudBinId');
+  const masterEl = document.getElementById('cloudMasterKey');
+  const accessEl = document.getElementById('cloudAccessKey');
+  if (!binIdEl) return;
+
+  if (!state.remote) state.remote = { binId: '', accessKey: '' };
+
+  // Tránh ghi đè khi user đang gõ → chỉ set khi giá trị hiện tại khác
+  if (binIdEl.value  !== state.remote.binId)     binIdEl.value  = state.remote.binId  || '';
+  if (accessEl.value !== state.remote.accessKey) accessEl.value = state.remote.accessKey || '';
+  const mk = getCloudMasterKey();
+  if (masterEl.value !== mk) masterEl.value = mk;
+
+  // Status
+  const csBin    = document.getElementById('csBinId');
+  const csMaster = document.getElementById('csMasterKey');
+  const csLast   = document.getElementById('csLastSync');
+  const csAuto   = document.getElementById('csAutoPush');
+
+  if (csBin) {
+    csBin.textContent = state.remote.binId || '—';
+    csBin.className = 'cs-value ' + (state.remote.binId ? 'ok' : 'warn');
+  }
+  if (csMaster) {
+    if (mk) {
+      const masked = mk.length > 10 ? mk.slice(0, 6) + '…' + mk.slice(-4) : '••••••';
+      csMaster.textContent = masked + ' (đã lưu trên máy này)';
+      csMaster.className = 'cs-value ok';
+    } else {
+      csMaster.textContent = 'Chưa nhập';
+      csMaster.className = 'cs-value warn';
+    }
+  }
+  if (csLast) {
+    const last = localStorage.getItem('personal_site_cloud_last_sync');
+    if (last) {
+      const d = new Date(last);
+      csLast.textContent = d.toLocaleString();
+      csLast.className = 'cs-value ok';
+    } else {
+      csLast.textContent = 'Chưa đồng bộ';
+      csLast.className = 'cs-value warn';
+    }
+  }
+  if (csAuto) {
+    const on = !!state.remote.binId && !!mk;
+    csAuto.textContent = on ? '✓ Bật (auto-push khi bấm 💾 Lưu)' : '✗ Tắt (cần Bin ID + Master Key)';
+    csAuto.className = 'cs-value ' + (on ? 'ok' : 'warn');
+  }
+}
+
+async function handleCloudTest() {
+  const cfg = getCloudConfig();
+  if (!cfg.binId) return toast('❌ Hãy nhập Bin ID trước.', 'error');
+  toast('🔌 Đang test...');
+  const r = await testCloud(cfg);
+  if (r.ok) toast('✅ Kết nối OK! Bin có dữ liệu hợp lệ.');
+  else      toast('❌ ' + r.error, 'error');
+}
+
+async function handleCloudTestAndPush() {
+  const cfg = getCloudConfig();
+  if (!cfg.binId)     return toast('❌ Hãy nhập Bin ID trước.', 'error');
+  if (!cfg.masterKey) return toast('❌ Hãy nhập Master Key (cần để ghi).', 'error');
+
+  // Lưu local trước
+  const local = saveData(state);
+  if (!local.ok) return toast('❌ ' + local.error, 'error');
+
+  toast('🚀 Đang đẩy lên cloud...');
+  const r = await saveToCloud(state, cfg);
+  if (r.ok) {
+    syncCloudUI();
+    toast('✅ Push thành công! Mọi thiết bị refresh là thấy nội dung mới.');
+  } else {
+    toast('❌ ' + r.error, 'error');
+  }
+}
+
+async function handleCloudPull() {
+  const cfg = getCloudConfig();
+  if (!cfg.binId) return toast('❌ Hãy nhập Bin ID trước.', 'error');
+  if (!confirm('Pull về sẽ GHI ĐÈ dữ liệu admin hiện tại bằng dữ liệu trên cloud. Tiếp tục?')) return;
+
+  toast('⬇️ Đang pull...');
+  const data = await loadFromCloud(cfg);
+  if (!data) return toast('❌ Không pull được — kiểm tra Bin ID / quyền truy cập.', 'error');
+
+  // Giữ lại remote config hiện tại (nếu cloud không có) + merge với default để bù key mới
+  const merged = deepMerge(getDefaultData(), data);
+  // Đảm bảo remote không bị mất nếu cloud không lưu
+  if (!merged.remote || !merged.remote.binId) {
+    merged.remote = { ...(state.remote || {}) };
+  }
+  state = merged;
+  saveData(state);
+  loadFromStorage();
+  toast('✅ Đã pull dữ liệu mới nhất từ cloud.');
+}
+
+function handleCloudClearKey() {
+  if (!confirm('Xoá Master Key khỏi máy này? (Bin ID vẫn giữ — chỉ cần nhập lại Master Key khi muốn push tiếp.)')) return;
+  setCloudMasterKey('');
+  syncCloudUI();
+  toast('🗑 Đã xoá Master Key khỏi máy này.');
 }
