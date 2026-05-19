@@ -2,16 +2,20 @@
  *  data.js — Lớp dữ liệu (Data Layer)
  *  - Chứa dữ liệu mặc định
  *  - Cung cấp hàm getData / saveData / resetData
- *  - Cung cấp hàm login / logout / isLoggedIn cho admin
+ *  - Quản lý auth + đổi mật khẩu
+ *  - Quản lý theme (dark/light)
  *  Dữ liệu lưu trong localStorage của trình duyệt.
+ *  Phụ thuộc: js/utils.js (deepClone, deepMerge, hashPassword)
  * ========================================================= */
 
-const STORAGE_KEY = 'personal_site_data';
-const AUTH_KEY    = 'personal_site_auth';
+const STORAGE_KEY    = 'personal_site_data';
+const AUTH_KEY       = 'personal_site_auth';
+const PASSWORD_KEY   = 'personal_site_pwd';   // sha256 mật khẩu (sau khi đổi)
+const THEME_KEY      = 'personal_site_theme'; // 'light' | 'dark'
 
-/* ----- Tài khoản admin (DEMO — đổi tuỳ ý) ----- */
+/* ----- Tài khoản admin mặc định (đổi qua admin panel) ----- */
 const ADMIN_USER = 'admin';
-const ADMIN_PASS = 'admin123';
+const DEFAULT_PASS = 'admin123';
 
 /* ----- Dữ liệu mặc định ----- */
 const DEFAULT_DATA = {
@@ -22,6 +26,7 @@ const DEFAULT_DATA = {
     role: '💻 Lập trình viên Full-stack & Designer',
     bio: 'Tôi là một developer trẻ đầy đam mê, yêu thích việc xây dựng những sản phẩm web đẹp, nhanh và mang lại trải nghiệm tuyệt vời cho người dùng. Luôn tò mò, luôn học hỏi và luôn sẵn sàng cho những thử thách mới! 🚀',
     avatar: '👨‍💻',
+    avatarImage: '',           // base64 ảnh — nếu có sẽ ưu tiên hiển thị
     badges: [
       { icon: '⚡', text: 'Code' },
       { icon: '🎨', text: 'Design' },
@@ -62,39 +67,49 @@ const DEFAULT_DATA = {
     {
       date: '2024 - Hiện tại', color: 'purple',
       title: '💼 Full-stack Developer (Freelance)',
-      org: 'Tự do · Remote',
+      org: 'Tự do · Remote', image: '',
       desc: 'Nhận và triển khai các dự án website doanh nghiệp, landing page, hệ thống quản lý cho khách hàng trong và ngoài nước. Sử dụng React, Next.js, Node.js, Tailwind CSS.'
     },
     {
       date: '2023 - 2024', color: 'pink',
       title: '🚀 Frontend Developer Intern',
-      org: 'FPT Software · Hà Nội',
+      org: 'FPT Software · Hà Nội', image: '',
       desc: 'Tham gia phát triển dashboard quản trị nội bộ, cải thiện hiệu năng trang web lên 35%, viết unit test cho các component React.'
     },
     {
       date: '2020 - 2024', color: 'green',
       title: '🎓 Cử nhân Công nghệ Thông tin',
-      org: 'Đại học Bách Khoa Hà Nội',
+      org: 'Đại học Bách Khoa Hà Nội', image: '',
       desc: 'Chuyên ngành Khoa học Máy tính — GPA 3.6/4.0. Tham gia CLB lập trình HUST, đạt giải Nhì cuộc thi Hackathon HUST 2023.'
     },
     {
       date: '2022', color: 'yellow',
       title: '🏆 Hackathon HUST — Giải Nhì',
-      org: 'CLB Lập trình HUST',
+      org: 'CLB Lập trình HUST', image: '',
       desc: 'Cùng team xây dựng ứng dụng quản lý công việc nhóm trong 48h, giành giải Nhì toàn trường giữa 60+ đội tham gia.'
     }
   ],
 
   hobbies: [
-    { emoji: '📚', name: 'Đọc sách',   desc: 'Sách kỹ năng & tiểu thuyết' },
-    { emoji: '☕', name: 'Cà phê',     desc: 'Khám phá quán mới' },
-    { emoji: '✈️', name: 'Du lịch',    desc: 'Đi để học hỏi' },
-    { emoji: '🎵', name: 'Âm nhạc',    desc: 'Indie & Lo-fi' },
-    { emoji: '🏃', name: 'Chạy bộ',    desc: '5km mỗi sáng' },
-    { emoji: '📷', name: 'Nhiếp ảnh',  desc: 'Street & Travel' },
-    { emoji: '🎮', name: 'Game',       desc: 'RPG & Indie' },
-    { emoji: '🍳', name: 'Nấu ăn',     desc: 'Món Á và Âu' }
+    { emoji: '📚', image: '', name: 'Đọc sách',   desc: 'Sách kỹ năng & tiểu thuyết' },
+    { emoji: '☕', image: '', name: 'Cà phê',     desc: 'Khám phá quán mới' },
+    { emoji: '✈️', image: '', name: 'Du lịch',    desc: 'Đi để học hỏi' },
+    { emoji: '🎵', image: '', name: 'Âm nhạc',    desc: 'Indie & Lo-fi' },
+    { emoji: '🏃', image: '', name: 'Chạy bộ',    desc: '5km mỗi sáng' },
+    { emoji: '📷', image: '', name: 'Nhiếp ảnh',  desc: 'Street & Travel' },
+    { emoji: '🎮', image: '', name: 'Game',       desc: 'RPG & Indie' },
+    { emoji: '🍳', image: '', name: 'Nấu ăn',     desc: 'Món Á và Âu' }
   ],
+
+  /* ----- Section Gallery (mới) ----- */
+  gallery: {
+    enabled: true,
+    title: 'Khoảnh khắc',
+    subtitle: 'Một vài bức ảnh tôi yêu thích',
+    items: [
+      // { image: 'data:image/jpeg;base64,...', caption: 'Mô tả' }
+    ]
+  },
 
   contact: {
     title: '💌 Cùng làm điều gì đó tuyệt vời!',
@@ -114,7 +129,7 @@ const DEFAULT_DATA = {
   footer: '© 2026 Nguyễn Minh Anh — Được tạo với ❤️ bằng HTML, CSS & JavaScript'
 };
 
-/* ============== Helpers ============== */
+/* ============== Data API ============== */
 
 /** Lấy dữ liệu hiện tại (localStorage hoặc default) */
 function getData() {
@@ -122,7 +137,7 @@ function getData() {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (raw) {
       const parsed = JSON.parse(raw);
-      // Merge with defaults để tránh thiếu field nếu cấu trúc thay đổi
+      // Merge với default để bù field thiếu khi schema thay đổi
       return deepMerge(deepClone(DEFAULT_DATA), parsed);
     }
   } catch (e) {
@@ -131,9 +146,20 @@ function getData() {
   return deepClone(DEFAULT_DATA);
 }
 
-/** Lưu dữ liệu mới */
+/** Lưu dữ liệu — có bắt lỗi QuotaExceeded vì localStorage chỉ ~5 MB */
 function saveData(data) {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+    return { ok: true };
+  } catch (err) {
+    console.error('Lỗi khi lưu:', err);
+    return {
+      ok: false,
+      error: err.name === 'QuotaExceededError'
+        ? 'Hết dung lượng lưu trữ (>5 MB). Vui lòng xoá bớt ảnh hoặc dùng ảnh nhỏ hơn.'
+        : ('Không thể lưu: ' + err.message)
+    };
+  }
 }
 
 /** Reset về mặc định */
@@ -147,8 +173,9 @@ function exportData() {
   const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
   const url  = URL.createObjectURL(blob);
   const a    = document.createElement('a');
+  const ts   = new Date().toISOString().slice(0, 10);
   a.href = url;
-  a.download = 'personal-site-data.json';
+  a.download = `personal-site-data-${ts}.json`;
   a.click();
   URL.revokeObjectURL(url);
 }
@@ -160,7 +187,8 @@ function importData(file) {
     reader.onload = e => {
       try {
         const data = JSON.parse(e.target.result);
-        saveData(data);
+        const res  = saveData(data);
+        if (!res.ok) return reject(new Error(res.error));
         resolve(data);
       } catch (err) { reject(err); }
     };
@@ -169,35 +197,64 @@ function importData(file) {
   });
 }
 
-/* ============== Auth (đơn giản, dùng cho demo) ============== */
+/* ============== Auth ============== */
 
 function isLoggedIn() {
   return sessionStorage.getItem(AUTH_KEY) === '1';
 }
 
-function login(user, pass) {
-  if (user === ADMIN_USER && pass === ADMIN_PASS) {
-    sessionStorage.setItem(AUTH_KEY, '1');
-    return true;
+/** Login bất đồng bộ vì hash là async */
+async function login(user, pass) {
+  if (user !== ADMIN_USER) return false;
+  const stored = localStorage.getItem(PASSWORD_KEY);
+  const hash   = await hashPassword(pass);
+  if (stored) {
+    if (hash !== stored) return false;
+  } else {
+    if (pass !== DEFAULT_PASS) return false;
   }
-  return false;
+  sessionStorage.setItem(AUTH_KEY, '1');
+  return true;
 }
 
 function logout() {
   sessionStorage.removeItem(AUTH_KEY);
 }
 
-/* ============== Tiện ích ============== */
-
-function deepClone(obj) { return JSON.parse(JSON.stringify(obj)); }
-
-function deepMerge(target, source) {
-  for (const key in source) {
-    if (source[key] && typeof source[key] === 'object' && !Array.isArray(source[key])) {
-      target[key] = deepMerge(target[key] || {}, source[key]);
-    } else {
-      target[key] = source[key];
-    }
+/**
+ * Đổi mật khẩu.
+ * @returns {Promise<{ok:boolean, error?:string}>}
+ */
+async function changePassword(oldPass, newPass) {
+  if (!newPass || newPass.length < 6) {
+    return { ok: false, error: 'Mật khẩu mới cần ít nhất 6 ký tự.' };
   }
-  return target;
+  const stored = localStorage.getItem(PASSWORD_KEY);
+  const oldOk  = stored
+    ? (await hashPassword(oldPass)) === stored
+    : oldPass === DEFAULT_PASS;
+  if (!oldOk) return { ok: false, error: 'Mật khẩu cũ không đúng.' };
+  localStorage.setItem(PASSWORD_KEY, await hashPassword(newPass));
+  return { ok: true };
+}
+
+/** Có dùng mật khẩu mặc định không? (để admin biết nên đổi) */
+function isUsingDefaultPassword() {
+  return !localStorage.getItem(PASSWORD_KEY);
+}
+
+/* ============== Theme ============== */
+
+function getTheme() {
+  return localStorage.getItem(THEME_KEY) === 'dark' ? 'dark' : 'light';
+}
+function setTheme(theme) {
+  localStorage.setItem(THEME_KEY, theme === 'dark' ? 'dark' : 'light');
+  applyTheme();
+}
+function toggleTheme() {
+  setTheme(getTheme() === 'dark' ? 'light' : 'dark');
+}
+function applyTheme() {
+  document.documentElement.setAttribute('data-theme', getTheme());
 }

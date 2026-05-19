@@ -8,8 +8,15 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Pacifico&family=Poppins:wght@300;400;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/style.css">
+  <!-- Apply theme sớm để tránh flash -->
+  <script src="js/utils.js"></script>
+  <script src="js/data.js"></script>
+  <script src="js/theme.js"></script>
 </head>
 <body>
+  <!-- Scroll progress -->
+  <div id="scroll-progress" class="scroll-progress"></div>
+
   <!-- Animated background -->
   <div class="bg-blobs">
     <div class="blob b1"></div>
@@ -27,10 +34,14 @@
       <li><a href="#skills">Kỹ năng</a></li>
       <li><a href="#experience">Kinh nghiệm</a></li>
       <li><a href="#hobbies">Sở thích</a></li>
+      <li><a href="#gallery">Ảnh</a></li>
       <li><a href="#contact">Liên hệ</a></li>
       <li><a href="admin.html" class="admin-link">⚙️ Admin</a></li>
     </ul>
-    <button class="menu-toggle" onclick="document.getElementById('navList').classList.toggle('open')">☰</button>
+    <div class="nav-actions">
+      <button class="theme-toggle" data-theme-toggle aria-label="Đổi theme">🌙</button>
+      <button class="menu-toggle" onclick="document.getElementById('navList').classList.toggle('open')">☰</button>
+    </div>
   </nav>
 
   <!-- ====== HERO ====== -->
@@ -101,6 +112,16 @@
     <div class="hobbies" id="hobbies-grid"></div>
   </section>
 
+  <!-- ====== GALLERY ====== -->
+  <section id="gallery">
+    <div class="section-title">
+      <small>THƯ VIỆN</small>
+      <h2 data-gallery-title>Khoảnh khắc</h2>
+      <p class="section-sub" data-gallery-subtitle></p>
+    </div>
+    <div class="gallery-grid" id="gallery-grid"></div>
+  </section>
+
   <!-- ====== CONTACT ====== -->
   <section id="contact">
     <div class="section-title">
@@ -114,22 +135,22 @@
         <ul id="contact-list"></ul>
         <div class="socials" id="socials"></div>
       </div>
-      <form class="contact-form" onsubmit="handleSubmit(event)">
+      <form class="contact-form" novalidate>
         <div class="form-group">
           <label for="name">Họ tên</label>
-          <input type="text" id="name" placeholder="Tên của bạn" required>
+          <input type="text" id="name" placeholder="Tên của bạn">
         </div>
         <div class="form-group">
           <label for="email">Email</label>
-          <input type="email" id="email" placeholder="email@example.com" required>
+          <input type="email" id="email" placeholder="email@example.com">
         </div>
         <div class="form-group">
           <label for="subject">Chủ đề</label>
-          <input type="text" id="subject" placeholder="Bạn muốn nói về điều gì?" required>
+          <input type="text" id="subject" placeholder="Bạn muốn nói về điều gì?">
         </div>
         <div class="form-group">
           <label for="message">Tin nhắn</label>
-          <textarea id="message" placeholder="Nội dung tin nhắn..." required></textarea>
+          <textarea id="message" placeholder="Nội dung tin nhắn..."></textarea>
         </div>
         <button type="submit" class="btn btn-primary" style="width:100%; justify-content:center;">
           ✉️ Gửi tin nhắn
@@ -143,8 +164,11 @@
     <p id="footer-text"></p>
   </footer>
 
+  <!-- Scroll-to-top button -->
+  <button id="scroll-top" class="scroll-top" aria-label="Lên đầu trang">↑</button>
+
   <!-- Scripts -->
-  <script src="js/data.js"></script>
+  <script src="js/render.js"></script>
   <script src="js/main.js"></script>
 </body>
 </html>

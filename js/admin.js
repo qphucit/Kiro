@@ -1,18 +1,15 @@
 /* =========================================================
- *  admin.js — Logic trang admin
+ *  admin.js — Logic trang Admin
+ *  Phụ thuộc: utils.js, data.js, theme.js
  * ========================================================= */
 
 let state = null;
 
 document.addEventListener('DOMContentLoaded', () => {
-  // Login form
   document.getElementById('loginForm').addEventListener('submit', handleLogin);
 
-  if (isLoggedIn()) {
-    showAdmin();
-  } else {
-    showLogin();
-  }
+  if (isLoggedIn()) showAdmin();
+  else showLogin();
 });
 
 /* ============== Login flow ============== */
@@ -27,18 +24,29 @@ function showAdmin() {
   loadFromStorage();
   bindTabs();
   bindSimpleFields();
+  initStorageMeter();
+
+  if (isUsingDefaultPassword()) {
+    setTimeout(() => toast('🔐 Đang dùng mật khẩu mặc định. Nên đổi trong tab "Bảo mật"!', 'error'), 600);
+  }
 }
 
-function handleLogin(e) {
+async function handleLogin(e) {
   e.preventDefault();
   const u = document.getElementById('username').value.trim();
   const p = document.getElementById('password').value;
   const err = document.getElementById('loginError');
-  if (login(u, p)) {
-    err.classList.remove('show');
-    showAdmin();
-  } else {
-    err.classList.add('show');
+  const btn = e.target.querySelector('.login-btn');
+  btn.disabled = true; btn.textContent = '⏳ Đang kiểm tra...';
+  try {
+    if (await login(u, p)) {
+      err.classList.remove('show');
+      showAdmin();
+    } else {
+      err.classList.add('show');
+    }
+  } finally {
+    btn.disabled = false; btn.textContent = '🚀 Đăng nhập';
   }
 }
 
@@ -54,12 +62,15 @@ function loadFromStorage() {
   syncFieldsFromState();
   renderBadges();
   renderInfo();
-  renderStats();
-  renderSkills();
-  renderTimeline();
-  renderHobbies();
+  renderStatsList();
+  renderSkillsList();
+  renderTimelineList();
+  renderHobbiesList();
+  renderGalleryAdmin();
   renderSocials();
+  renderAvatarPicker();
   updateRawJson();
+  updateStorageMeter();
 }
 
 /* ============== Tab switching ============== */
@@ -72,15 +83,16 @@ function bindTabs() {
       document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
       document.getElementById('panel-' + tab).classList.add('active');
 
-      // Update title
       const titleMap = {
-        profile:  ['Hero / Giới thiệu',  'Chỉnh sửa thông tin hiển thị ở đầu trang'],
+        profile:  ['Hero / Giới thiệu',  'Avatar, lời chào, tên, mô tả ngắn'],
         about:    ['Về tôi',             'Đoạn giới thiệu và thông tin cá nhân'],
         stats:    ['Thống kê',           'Các con số ấn tượng hiển thị trên trang'],
         skills:   ['Kỹ năng',            'Quản lý danh sách kỹ năng và mức độ'],
-        timeline: ['Kinh nghiệm',        'Mốc thời gian sự nghiệp và học vấn'],
-        hobbies:  ['Sở thích',           'Những điều bạn yêu thích khi không làm việc'],
+        timeline: ['Kinh nghiệm',        'Mốc thời gian, có thể đính kèm ảnh'],
+        hobbies:  ['Sở thích',           'Emoji hoặc ảnh thumbnail tuỳ chọn'],
+        gallery:  ['Thư viện ảnh',       'Bộ sưu tập ảnh trên trang chủ'],
         contact:  ['Liên hệ',            'Email, điện thoại, mạng xã hội & footer'],
+        security: ['Bảo mật',            'Đổi mật khẩu admin'],
         tools:    ['Công cụ',            'Sao lưu, khôi phục và xem dữ liệu thô']
       };
       const [t, s] = titleMap[tab] || ['', ''];
@@ -90,33 +102,67 @@ function bindTabs() {
   });
 }
 
-/* ============== Simple fields (data-bind="profile.logo") ============== */
+/* ============== Simple fields (data-bind) ============== */
 function bindSimpleFields() {
   document.querySelectorAll('[data-bind]').forEach(el => {
-    el.addEventListener('input', () => {
-      setByPath(state, el.dataset.bind, el.value);
-      updateRawJson();
-    });
+    const bindOnce = () => {
+      el.addEventListener('input', () => {
+        const v = el.type === 'checkbox' ? el.checked : el.value;
+        setByPath(state, el.dataset.bind, v);
+        updateRawJson();
+      });
+    };
+    if (!el._bound) { bindOnce(); el._bound = true; }
   });
 }
 
 function syncFieldsFromState() {
   document.querySelectorAll('[data-bind]').forEach(el => {
-    el.value = getByPath(state, el.dataset.bind) ?? '';
+    const v = getByPath(state, el.dataset.bind);
+    if (el.type === 'checkbox') el.checked = !!v;
+    else el.value = v ?? '';
   });
 }
 
-function getByPath(obj, path) {
-  return path.split('.').reduce((o, k) => (o ? o[k] : undefined), obj);
-}
-function setByPath(obj, path, value) {
-  const keys = path.split('.');
-  const last = keys.pop();
-  const target = keys.reduce((o, k) => (o[k] = o[k] || {}), obj);
-  target[last] = value;
+/* ============== AVATAR (Hero — emoji + upload) ============== */
+function renderAvatarPicker() {
+  const preview = document.getElementById('avatarPreview');
+  if (!preview) return;
+  preview.innerHTML = '';
+  if (state.profile.avatarImage) {
+    const img = document.createElement('img');
+    img.src = state.profile.avatarImage;
+    preview.appendChild(img);
+  } else {
+    preview.textContent = state.profile.avatar || '👤';
+  }
+  document.getElementById('avatarHasImage').style.display = state.profile.avatarImage ? '' : 'none';
 }
 
-/* ============== BADGES (Hero) ============== */
+async function handleAvatarUpload(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  try {
+    const dataUrl = await compressImage(file, { maxSize: 600, quality: 0.85 });
+    state.profile.avatarImage = dataUrl;
+    renderAvatarPicker();
+    updateRawJson();
+    updateStorageMeter();
+    toast('✅ Đã cập nhật ảnh avatar.');
+  } catch (err) {
+    toast('❌ ' + err.message, 'error');
+  }
+  e.target.value = '';
+}
+
+function removeAvatarImage() {
+  state.profile.avatarImage = '';
+  renderAvatarPicker();
+  updateRawJson();
+  updateStorageMeter();
+}
+
+/* ============== BADGES ============== */
 function renderBadges() {
   const list = document.getElementById('badgesList');
   list.innerHTML = state.profile.badges.map((b, i) => `
@@ -128,11 +174,13 @@ function renderBadges() {
       <div class="form-grid cols-3">
         <div class="field">
           <label>Icon (emoji)</label>
-          <input type="text" value="${escapeAttr(b.icon)}" oninput="state.profile.badges[${i}].icon=this.value;updateBadgeCount();updateRawJson()" />
+          <input type="text" value="${escapeAttr(b.icon)}"
+            oninput="state.profile.badges[${i}].icon=this.value;updateBadgeCount();updateRawJson()" />
         </div>
         <div class="field" style="grid-column: span 2;">
           <label>Nội dung</label>
-          <input type="text" value="${escapeAttr(b.text)}" oninput="state.profile.badges[${i}].text=this.value;updateRawJson()" />
+          <input type="text" value="${escapeAttr(b.text)}"
+            oninput="state.profile.badges[${i}].text=this.value;updateRawJson()" />
         </div>
       </div>
     </div>
@@ -200,7 +248,7 @@ function addInfo() {
 function removeInfo(i) { state.about.info.splice(i,1); renderInfo(); updateRawJson(); }
 
 /* ============== STATS ============== */
-function renderStats() {
+function renderStatsList() {
   const list = document.getElementById('statsList');
   list.innerHTML = state.stats.map((s, i) => `
     <div class="item-card">
@@ -222,14 +270,11 @@ function renderStats() {
   `).join('');
   document.getElementById('statsCount').textContent = state.stats.length + ' mục';
 }
-function addStat() {
-  state.stats.push({ num: 0, label: 'Thống kê mới' });
-  renderStats(); updateRawJson();
-}
-function removeStat(i) { state.stats.splice(i,1); renderStats(); updateRawJson(); }
+function addStat() { state.stats.push({ num: 0, label: 'Thống kê mới' }); renderStatsList(); updateRawJson(); }
+function removeStat(i) { state.stats.splice(i,1); renderStatsList(); updateRawJson(); }
 
 /* ============== SKILLS ============== */
-function renderSkills() {
+function renderSkillsList() {
   const list = document.getElementById('skillsList');
   list.innerHTML = state.skills.map((s, i) => `
     <div class="item-card">
@@ -261,13 +306,13 @@ function renderSkills() {
 }
 function addSkill() {
   state.skills.push({ icon: '🌟', name: 'Kỹ năng mới', desc: 'Mô tả ngắn về kỹ năng.', percent: 50 });
-  renderSkills(); updateRawJson();
+  renderSkillsList(); updateRawJson();
 }
-function removeSkill(i) { state.skills.splice(i,1); renderSkills(); updateRawJson(); }
+function removeSkill(i) { state.skills.splice(i,1); renderSkillsList(); updateRawJson(); }
 
-/* ============== TIMELINE ============== */
+/* ============== TIMELINE (có ảnh) ============== */
 const TIMELINE_COLORS = ['purple', 'pink', 'green', 'yellow'];
-function renderTimeline() {
+function renderTimelineList() {
   const list = document.getElementById('timelineList');
   list.innerHTML = state.timeline.map((t, i) => `
     <div class="item-card">
@@ -293,6 +338,24 @@ function renderTimeline() {
           <textarea oninput="state.timeline[${i}].desc=this.value;updateRawJson()">${escapeHtml(t.desc)}</textarea>
         </div>
         <div class="field full">
+          <label>Ảnh đính kèm <span class="hint">tuỳ chọn</span></label>
+          <div class="image-picker">
+            <div class="image-thumb">
+              ${t.image
+                ? `<img src="${escapeAttr(t.image)}" alt="">`
+                : `<span class="empty">Chưa có ảnh</span>`}
+            </div>
+            <div class="image-actions">
+              <label class="btn btn-outline btn-sm">
+                ${t.image ? '🔄 Đổi ảnh' : '📷 Tải ảnh'}
+                <input type="file" accept="image/*" hidden
+                  onchange="onTimelineImage(${i}, event)">
+              </label>
+              ${t.image ? `<button class="btn btn-danger btn-sm" onclick="onTimelineImageRemove(${i})">🗑 Xoá ảnh</button>` : ''}
+            </div>
+          </div>
+        </div>
+        <div class="field full">
           <label>Màu hiển thị</label>
           <div class="color-select">
             ${TIMELINE_COLORS.map(c => `
@@ -309,17 +372,31 @@ function renderTimeline() {
   `).join('');
   document.getElementById('timelineCount').textContent = state.timeline.length + ' mục';
 }
+async function onTimelineImage(i, e) {
+  const f = e.target.files[0]; if (!f) return;
+  try {
+    const dataUrl = await compressImage(f, { maxSize: 1100, quality: 0.82 });
+    state.timeline[i].image = dataUrl;
+    renderTimelineList(); updateRawJson(); updateStorageMeter();
+    toast('✅ Đã thêm ảnh vào timeline.');
+  } catch (err) { toast('❌ ' + err.message, 'error'); }
+  e.target.value = '';
+}
+function onTimelineImageRemove(i) {
+  state.timeline[i].image = '';
+  renderTimelineList(); updateRawJson(); updateStorageMeter();
+}
 function addTimeline() {
   state.timeline.push({
     date: '2025', color: 'purple', title: '🎯 Mốc mới',
-    org: 'Tên tổ chức', desc: 'Mô tả ngắn về sự kiện này.'
+    org: 'Tên tổ chức', desc: 'Mô tả ngắn về sự kiện này.', image: ''
   });
-  renderTimeline(); updateRawJson();
+  renderTimelineList(); updateRawJson();
 }
-function removeTimeline(i) { state.timeline.splice(i,1); renderTimeline(); updateRawJson(); }
+function removeTimeline(i) { state.timeline.splice(i,1); renderTimelineList(); updateRawJson(); }
 
-/* ============== HOBBIES ============== */
-function renderHobbies() {
+/* ============== HOBBIES (emoji hoặc ảnh) ============== */
+function renderHobbiesList() {
   const list = document.getElementById('hobbiesList');
   list.innerHTML = state.hobbies.map((h, i) => `
     <div class="item-card">
@@ -329,7 +406,7 @@ function renderHobbies() {
       </div>
       <div class="form-grid cols-3">
         <div class="field">
-          <label>Emoji</label>
+          <label>Emoji <span class="hint">fallback</span></label>
           <input type="text" value="${escapeAttr(h.emoji)}" oninput="state.hobbies[${i}].emoji=this.value;updateRawJson()" />
         </div>
         <div class="field">
@@ -340,16 +417,125 @@ function renderHobbies() {
           <label>Mô tả</label>
           <input type="text" value="${escapeAttr(h.desc)}" oninput="state.hobbies[${i}].desc=this.value;updateRawJson()" />
         </div>
+        <div class="field full">
+          <label>Ảnh thumbnail <span class="hint">nếu có sẽ ưu tiên hơn emoji</span></label>
+          <div class="image-picker">
+            <div class="image-thumb small">
+              ${h.image
+                ? `<img src="${escapeAttr(h.image)}" alt="">`
+                : `<span class="empty">${h.emoji || '—'}</span>`}
+            </div>
+            <div class="image-actions">
+              <label class="btn btn-outline btn-sm">
+                ${h.image ? '🔄 Đổi ảnh' : '📷 Tải ảnh'}
+                <input type="file" accept="image/*" hidden onchange="onHobbyImage(${i}, event)">
+              </label>
+              ${h.image ? `<button class="btn btn-danger btn-sm" onclick="onHobbyImageRemove(${i})">🗑 Xoá ảnh</button>` : ''}
+            </div>
+          </div>
+        </div>
       </div>
     </div>
   `).join('');
   document.getElementById('hobbiesCount').textContent = state.hobbies.length + ' mục';
 }
-function addHobby() {
-  state.hobbies.push({ emoji: '⭐', name: 'Sở thích mới', desc: 'Mô tả' });
-  renderHobbies(); updateRawJson();
+async function onHobbyImage(i, e) {
+  const f = e.target.files[0]; if (!f) return;
+  try {
+    const dataUrl = await compressImage(f, { maxSize: 600, quality: 0.82 });
+    state.hobbies[i].image = dataUrl;
+    renderHobbiesList(); updateRawJson(); updateStorageMeter();
+    toast('✅ Đã thêm ảnh sở thích.');
+  } catch (err) { toast('❌ ' + err.message, 'error'); }
+  e.target.value = '';
 }
-function removeHobby(i) { state.hobbies.splice(i,1); renderHobbies(); updateRawJson(); }
+function onHobbyImageRemove(i) {
+  state.hobbies[i].image = '';
+  renderHobbiesList(); updateRawJson(); updateStorageMeter();
+}
+function addHobby() {
+  state.hobbies.push({ emoji: '⭐', image: '', name: 'Sở thích mới', desc: 'Mô tả' });
+  renderHobbiesList(); updateRawJson();
+}
+function removeHobby(i) { state.hobbies.splice(i,1); renderHobbiesList(); updateRawJson(); }
+
+/* ============== GALLERY ============== */
+function renderGalleryAdmin() {
+  const list = document.getElementById('galleryList');
+  if (!list) return;
+  if (!state.gallery.items) state.gallery.items = [];
+  list.innerHTML = state.gallery.items.map((g, i) => `
+    <div class="item-card">
+      <div class="item-head">
+        <div class="item-title"><span class="num">${i + 1}</span> ${escapeHtml(g.caption || 'Ảnh ' + (i + 1))}</div>
+        <div style="display:flex; gap:6px;">
+          <button class="btn btn-outline btn-sm" onclick="moveGallery(${i}, -1)" ${i === 0 ? 'disabled' : ''}>↑</button>
+          <button class="btn btn-outline btn-sm" onclick="moveGallery(${i}, 1)" ${i === state.gallery.items.length - 1 ? 'disabled' : ''}>↓</button>
+          <button class="delete-btn" onclick="removeGalleryItem(${i})">🗑 Xoá</button>
+        </div>
+      </div>
+      <div class="form-grid cols-2">
+        <div class="field">
+          <label>Ảnh</label>
+          <div class="image-picker">
+            <div class="image-thumb">
+              <img src="${escapeAttr(g.image)}" alt="">
+            </div>
+            <div class="image-actions">
+              <label class="btn btn-outline btn-sm">
+                🔄 Đổi ảnh
+                <input type="file" accept="image/*" hidden onchange="onGalleryImage(${i}, event)">
+              </label>
+            </div>
+          </div>
+        </div>
+        <div class="field">
+          <label>Chú thích</label>
+          <textarea oninput="state.gallery.items[${i}].caption=this.value;updateRawJson()">${escapeHtml(g.caption || '')}</textarea>
+        </div>
+      </div>
+    </div>
+  `).join('');
+  document.getElementById('galleryCount').textContent = state.gallery.items.length + ' ảnh';
+}
+async function onGalleryAdd(e) {
+  const files = Array.from(e.target.files || []);
+  if (!files.length) return;
+  let added = 0;
+  for (const f of files) {
+    try {
+      const dataUrl = await compressImage(f, { maxSize: 1400, quality: 0.82 });
+      state.gallery.items.push({ image: dataUrl, caption: '' });
+      added++;
+    } catch (err) {
+      toast('❌ ' + err.message, 'error');
+    }
+  }
+  renderGalleryAdmin(); updateRawJson(); updateStorageMeter();
+  if (added) toast(`✅ Đã thêm ${added} ảnh vào gallery.`);
+  e.target.value = '';
+}
+async function onGalleryImage(i, e) {
+  const f = e.target.files[0]; if (!f) return;
+  try {
+    const dataUrl = await compressImage(f, { maxSize: 1400, quality: 0.82 });
+    state.gallery.items[i].image = dataUrl;
+    renderGalleryAdmin(); updateRawJson(); updateStorageMeter();
+    toast('✅ Đã thay ảnh.');
+  } catch (err) { toast('❌ ' + err.message, 'error'); }
+  e.target.value = '';
+}
+function removeGalleryItem(i) {
+  state.gallery.items.splice(i, 1);
+  renderGalleryAdmin(); updateRawJson(); updateStorageMeter();
+}
+function moveGallery(i, dir) {
+  const arr = state.gallery.items;
+  const j = i + dir;
+  if (j < 0 || j >= arr.length) return;
+  [arr[i], arr[j]] = [arr[j], arr[i]];
+  renderGalleryAdmin(); updateRawJson();
+}
 
 /* ============== SOCIALS ============== */
 function renderSocials() {
@@ -384,10 +570,28 @@ function addSocial() {
 }
 function removeSocial(i) { state.contact.socials.splice(i,1); renderSocials(); updateRawJson(); }
 
+/* ============== SECURITY: Đổi mật khẩu ============== */
+async function handleChangePassword(e) {
+  e.preventDefault();
+  const oldP  = document.getElementById('oldPass').value;
+  const newP  = document.getElementById('newPass').value;
+  const newP2 = document.getElementById('newPass2').value;
+  if (newP !== newP2) return toast('❌ Mật khẩu nhập lại không khớp.', 'error');
+  const res = await changePassword(oldP, newP);
+  if (!res.ok) return toast('❌ ' + res.error, 'error');
+  e.target.reset();
+  toast('✅ Đã đổi mật khẩu.');
+}
+
 /* ============== Save / Reset / Export / Import ============== */
 function saveAll() {
-  saveData(state);
-  toast('✅ Đã lưu thành công! Mở trang web để xem thay đổi.');
+  const res = saveData(state);
+  if (res.ok) {
+    updateStorageMeter();
+    toast('✅ Đã lưu thành công! Mở trang web để xem thay đổi.');
+  } else {
+    toast('❌ ' + res.error, 'error');
+  }
 }
 
 function handleReset() {
@@ -398,7 +602,8 @@ function handleReset() {
 }
 
 function handleExport() {
-  saveData(state); // lưu trước khi xuất
+  const res = saveData(state);
+  if (!res.ok) return toast('❌ ' + res.error, 'error');
   exportData();
   toast('⬇️ Đã xuất file JSON.');
 }
@@ -407,39 +612,44 @@ function handleImport(e) {
   const file = e.target.files[0];
   if (!file) return;
   importData(file)
-    .then(() => {
-      loadFromStorage();
-      toast('⬆️ Đã nhập dữ liệu thành công!');
-    })
-    .catch(err => {
-      toast('❌ File JSON không hợp lệ: ' + err.message, true);
-    });
+    .then(() => { loadFromStorage(); toast('⬆️ Đã nhập dữ liệu thành công!'); })
+    .catch(err => toast('❌ File JSON không hợp lệ: ' + err.message, 'error'));
   e.target.value = '';
 }
 
-/* ============== Toast ============== */
+/* ============== Toast (admin) ============== */
 let toastTimer;
-function toast(msg, isError = false) {
+function toast(msg, type) {
   const el = document.getElementById('toast');
   el.textContent = msg;
-  el.classList.toggle('error', isError);
+  el.classList.toggle('error', type === 'error');
   el.classList.add('show');
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => el.classList.remove('show'), 2800);
+}
+
+/* ============== Storage meter ============== */
+function initStorageMeter() {
+  const bar = document.getElementById('storageBar');
+  if (!bar) return;
+  updateStorageMeter();
+}
+function updateStorageMeter() {
+  const bar  = document.getElementById('storageBar');
+  const text = document.getElementById('storageText');
+  if (!bar) return;
+  let bytes = 0;
+  try { bytes = JSON.stringify(state).length; } catch (e) {}
+  const limit = 5 * 1024 * 1024; // 5 MB
+  const pct = Math.min(100, (bytes / limit) * 100);
+  bar.style.width = pct + '%';
+  bar.classList.toggle('warn', pct > 70);
+  bar.classList.toggle('danger', pct > 90);
+  if (text) text.textContent = `${formatBytes(bytes)} / ~5 MB (${pct.toFixed(1)}%)`;
 }
 
 /* ============== Raw JSON viewer ============== */
 function updateRawJson() {
   const ta = document.getElementById('rawJson');
   if (ta) ta.value = JSON.stringify(state, null, 2);
-}
-
-/* ============== Helpers ============== */
-function escapeHtml(s) {
-  return String(s ?? '')
-    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-}
-function escapeAttr(s) {
-  return String(s ?? '')
-    .replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
 }
