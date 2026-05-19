@@ -56,6 +56,7 @@
         <button data-tab="hobbies"><span class="ico">🎯</span> Sở thích</button>
         <button data-tab="gallery"><span class="ico">🖼</span> Thư viện ảnh</button>
         <button data-tab="contact"><span class="ico">📞</span> Liên hệ</button>
+        <button data-tab="appearance"><span class="ico">🎨</span> Giao diện</button>
         <button data-tab="security"><span class="ico">🔐</span> Bảo mật</button>
         <button data-tab="tools"><span class="ico">🛠</span> Công cụ</button>
       </nav>
@@ -281,6 +282,81 @@
             <label>Nội dung footer</label>
             <input type="text" data-bind="footer" />
           </div>
+        </div>
+      </div>
+
+      <!-- ============= APPEARANCE TAB ============= -->
+      <div class="panel" id="panel-appearance">
+        <div class="card">
+          <h3>Chế độ sáng/tối mặc định</h3>
+          <p class="muted-hint">Chế độ này được dùng khi khách lần đầu vào trang. Nút 🌙/☀️ trên navbar sẽ override theo lựa chọn cá nhân của khách (lưu trong trình duyệt của họ).</p>
+          <div class="mode-options">
+            <label class="mode-card">
+              <input type="radio" name="defaultMode" value="light">
+              <div class="mode-preview light">
+                <span class="mp-sky"></span>
+                <span class="mp-text">Sáng</span>
+              </div>
+            </label>
+            <label class="mode-card">
+              <input type="radio" name="defaultMode" value="dark">
+              <div class="mode-preview dark">
+                <span class="mp-sky"></span>
+                <span class="mp-text">Tối</span>
+              </div>
+            </label>
+            <label class="mode-card">
+              <input type="radio" name="defaultMode" value="auto">
+              <div class="mode-preview auto">
+                <span class="mp-sky"></span>
+                <span class="mp-text">Theo hệ thống</span>
+              </div>
+            </label>
+          </div>
+          <button class="btn btn-outline btn-sm" type="button" onclick="resetThemeOverride()" style="margin-top: 12px;">
+            ↻ Xoá override (dùng đúng default trên admin)
+          </button>
+        </div>
+
+        <div class="card">
+          <h3>Bảng màu chủ đạo <span class="badge">Áp dụng ngay (live)</span></h3>
+          <p class="muted-hint">4 màu này hiển thị ở: navbar logo, hero gradient, nút primary, viền avatar, contact, scroll progress…</p>
+          <div class="color-pickers">
+            <div class="color-item">
+              <label>Màu 1 — Hồng chính</label>
+              <div class="color-row">
+                <input type="color" id="color1">
+                <input type="text" id="color1Hex" maxlength="7">
+              </div>
+            </div>
+            <div class="color-item">
+              <label>Màu 2 — Tím phụ</label>
+              <div class="color-row">
+                <input type="color" id="color2">
+                <input type="text" id="color2Hex" maxlength="7">
+              </div>
+            </div>
+            <div class="color-item">
+              <label>Màu 3 — Xanh</label>
+              <div class="color-row">
+                <input type="color" id="color3">
+                <input type="text" id="color3Hex" maxlength="7">
+              </div>
+            </div>
+            <div class="color-item">
+              <label>Màu 4 — Vàng</label>
+              <div class="color-row">
+                <input type="color" id="color4">
+                <input type="text" id="color4Hex" maxlength="7">
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>Bảng màu sẵn có</h3>
+          <p class="muted-hint">Bấm để áp dụng nhanh.</p>
+          <div class="palettes" id="palettes"></div>
         </div>
       </div>
 

@@ -25,6 +25,7 @@ function showAdmin() {
   bindTabs();
   bindSimpleFields();
   bindLiveRebinds();
+  bindAppearance();
   initStorageMeter();
 
   if (isUsingDefaultPassword()) {
@@ -75,6 +76,7 @@ function loadFromStorage() {
   renderGalleryAdmin();
   renderSocials();
   renderAvatarPicker();
+  syncAppearance();
   updateRawJson();
   updateStorageMeter();
 }
@@ -90,16 +92,17 @@ function bindTabs() {
       document.getElementById('panel-' + tab).classList.add('active');
 
       const titleMap = {
-        profile:  ['Hero / Giới thiệu',  'Avatar, lời chào, tên, mô tả ngắn'],
-        about:    ['Về tôi',             'Đoạn giới thiệu và thông tin cá nhân'],
-        stats:    ['Thống kê',           'Các con số ấn tượng hiển thị trên trang'],
-        skills:   ['Kỹ năng',            'Quản lý danh sách kỹ năng và mức độ'],
-        timeline: ['Kinh nghiệm',        'Mốc thời gian, có thể đính kèm ảnh'],
-        hobbies:  ['Sở thích',           'Emoji hoặc ảnh thumbnail tuỳ chọn'],
-        gallery:  ['Thư viện ảnh',       'Bộ sưu tập ảnh trên trang chủ'],
-        contact:  ['Liên hệ',            'Email, điện thoại, mạng xã hội & footer'],
-        security: ['Bảo mật',            'Đổi mật khẩu admin'],
-        tools:    ['Công cụ',            'Sao lưu, khôi phục và xem dữ liệu thô']
+        profile:    ['Hero / Giới thiệu',  'Avatar, lời chào, tên, mô tả ngắn'],
+        about:      ['Về tôi',             'Đoạn giới thiệu và thông tin cá nhân'],
+        stats:      ['Thống kê',           'Các con số ấn tượng hiển thị trên trang'],
+        skills:     ['Kỹ năng',            'Quản lý danh sách kỹ năng và mức độ'],
+        timeline:   ['Kinh nghiệm',        'Mốc thời gian, có thể đính kèm ảnh'],
+        hobbies:    ['Sở thích',           'Emoji hoặc ảnh thumbnail tuỳ chọn'],
+        gallery:    ['Thư viện ảnh',       'Bộ sưu tập ảnh trên trang chủ'],
+        contact:    ['Liên hệ',            'Email, điện thoại, mạng xã hội & footer'],
+        appearance: ['Giao diện',          'Bảng màu và chế độ sáng / tối'],
+        security:   ['Bảo mật',            'Đổi mật khẩu admin'],
+        tools:      ['Công cụ',            'Sao lưu, khôi phục và xem dữ liệu thô']
       };
       const [t, s] = titleMap[tab] || ['', ''];
       document.getElementById('panelTitle').textContent = t;
@@ -668,4 +671,107 @@ function updateStorageMeter() {
 function updateRawJson() {
   const ta = document.getElementById('rawJson');
   if (ta) ta.value = JSON.stringify(state, null, 2);
+}
+
+
+
+/* ============== APPEARANCE: màu + chế độ sáng/tối ============== */
+
+const PALETTES = [
+  { name: '🌸 Sunset',  colors: { accent1: '#ff6ec4', accent2: '#7873f5', accent3: '#4ade80', accent4: '#ffd166' } },
+  { name: '🌊 Ocean',   colors: { accent1: '#06b6d4', accent2: '#3b82f6', accent3: '#8b5cf6', accent4: '#10b981' } },
+  { name: '🌲 Forest',  colors: { accent1: '#84cc16', accent2: '#10b981', accent3: '#f59e0b', accent4: '#eab308' } },
+  { name: '🍬 Candy',   colors: { accent1: '#f472b6', accent2: '#a78bfa', accent3: '#fbbf24', accent4: '#34d399' } },
+  { name: '🔥 Sunset+', colors: { accent1: '#ef4444', accent2: '#f97316', accent3: '#eab308', accent4: '#dc2626' } },
+  { name: '💎 Royal',   colors: { accent1: '#a855f7', accent2: '#6366f1', accent3: '#ec4899', accent4: '#f59e0b' } },
+  { name: '⚫ Mono',    colors: { accent1: '#475569', accent2: '#1e293b', accent3: '#64748b', accent4: '#94a3b8' } }
+];
+
+function bindAppearance() {
+  // Default mode radios
+  document.querySelectorAll('input[name="defaultMode"]').forEach(r => {
+    r.addEventListener('change', () => {
+      state.theme.defaultMode = r.value;
+      // Áp dụng ngay cho admin: xoá override trước rồi apply
+      clearThemeOverride();
+      // Nếu chọn light/dark thì cũng set override cho session hiện tại
+      if (r.value === 'light' || r.value === 'dark') setTheme(r.value);
+      refreshThemeToggle();
+      updateRawJson();
+      toast('✅ Đã đổi chế độ mặc định: ' + r.value);
+    });
+  });
+
+  // 4 color pickers (color + hex text input đồng bộ 2 chiều)
+  for (let i = 1; i <= 4; i++) {
+    const c   = document.getElementById('color' + i);
+    const hex = document.getElementById('color' + i + 'Hex');
+    if (!c || !hex) continue;
+    c.addEventListener('input', () => {
+      hex.value = c.value;
+      onColorChange(i, c.value);
+    });
+    hex.addEventListener('input', () => {
+      const v = (hex.value || '').trim();
+      if (/^#[0-9a-f]{6}$/i.test(v)) {
+        c.value = v;
+        onColorChange(i, v);
+      }
+    });
+  }
+
+  // Render preset palettes
+  const wrap = document.getElementById('palettes');
+  if (wrap) {
+    wrap.innerHTML = PALETTES.map((p, i) => `
+      <button type="button" class="palette-btn" onclick="applyPalette(${i})">
+        <span class="pal-swatches">
+          <span style="background:${p.colors.accent1}"></span>
+          <span style="background:${p.colors.accent2}"></span>
+          <span style="background:${p.colors.accent3}"></span>
+          <span style="background:${p.colors.accent4}"></span>
+        </span>
+        <span class="pal-name">${p.name}</span>
+      </button>
+    `).join('');
+  }
+}
+
+function syncAppearance() {
+  // Mode radio
+  const mode = state.theme.defaultMode || 'light';
+  const r = document.querySelector(`input[name="defaultMode"][value="${mode}"]`);
+  if (r) r.checked = true;
+  // Colors
+  const c = state.theme.colors;
+  for (let i = 1; i <= 4; i++) {
+    const picker = document.getElementById('color' + i);
+    const hex    = document.getElementById('color' + i + 'Hex');
+    const val    = c['accent' + i];
+    if (picker) picker.value = val;
+    if (hex)    hex.value    = val;
+  }
+  // Đảm bảo đã áp các màu vào CSS
+  applyThemeColors(state.theme);
+}
+
+function onColorChange(i, hex) {
+  state.theme.colors['accent' + i] = hex;
+  applyThemeColors(state.theme);
+  updateRawJson();
+}
+
+function applyPalette(idx) {
+  const p = PALETTES[idx];
+  if (!p) return;
+  state.theme.colors = { ...p.colors };
+  syncAppearance();   // đồng bộ pickers + apply CSS
+  updateRawJson();
+  toast('🎨 Đã áp dụng palette: ' + p.name);
+}
+
+function resetThemeOverride() {
+  clearThemeOverride();
+  refreshThemeToggle();
+  toast('↻ Đã xoá override. Hiện đang dùng mode mặc định.');
 }

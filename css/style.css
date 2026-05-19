@@ -33,7 +33,7 @@
 
 /* ====== RESET & BASE ====== */
 * { margin: 0; padding: 0; box-sizing: border-box; }
-html { scroll-behavior: smooth; }
+html { scroll-behavior: smooth; background: var(--bg); }
 body {
   font-family: 'Poppins', sans-serif;
   color: var(--text);

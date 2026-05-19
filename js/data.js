@@ -126,7 +126,18 @@ const DEFAULT_DATA = {
     ]
   },
 
-  footer: '© 2026 Nguyễn Minh Anh — Được tạo với ❤️ bằng HTML, CSS & JavaScript'
+  footer: '© 2026 Nguyễn Minh Anh — Được tạo với ❤️ bằng HTML, CSS & JavaScript',
+
+  /* ----- Cấu hình giao diện (mới) ----- */
+  theme: {
+    defaultMode: 'light',   // 'light' | 'dark' | 'auto'
+    colors: {
+      accent1: '#ff6ec4',   // Hồng — màu chủ đạo 1
+      accent2: '#7873f5',   // Tím — màu chủ đạo 2
+      accent3: '#4ade80',   // Xanh lá
+      accent4: '#ffd166'    // Vàng
+    }
+  }
 };
 
 /* ============== Data API ============== */
@@ -246,10 +257,25 @@ function isUsingDefaultPassword() {
 /* ============== Theme ============== */
 
 function getTheme() {
-  return localStorage.getItem(THEME_KEY) === 'dark' ? 'dark' : 'light';
+  const stored = localStorage.getItem(THEME_KEY);
+  if (stored === 'dark' || stored === 'light') return stored;
+  // Không có override → đọc từ data.theme.defaultMode
+  try {
+    const def = getData().theme.defaultMode;
+    if (def === 'dark' || def === 'light') return def;
+    if (def === 'auto' && typeof window !== 'undefined' && window.matchMedia) {
+      return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+    }
+  } catch (e) { /* ignore */ }
+  return 'light';
 }
 function setTheme(theme) {
   localStorage.setItem(THEME_KEY, theme === 'dark' ? 'dark' : 'light');
+  applyTheme();
+}
+function clearThemeOverride() {
+  // Xoá override để default từ data.theme có hiệu lực
+  localStorage.removeItem(THEME_KEY);
   applyTheme();
 }
 function toggleTheme() {
@@ -257,4 +283,16 @@ function toggleTheme() {
 }
 function applyTheme() {
   document.documentElement.setAttribute('data-theme', getTheme());
+}
+
+/** Áp các màu accent vào CSS variables.
+ *  @param {{colors?: {accent1?:string,accent2?:string,accent3?:string,accent4?:string}}} themeData
+ */
+function applyThemeColors(themeData) {
+  const root = document.documentElement;
+  const c = (themeData && themeData.colors) || {};
+  if (c.accent1) root.style.setProperty('--accent-1', c.accent1);
+  if (c.accent2) root.style.setProperty('--accent-2', c.accent2);
+  if (c.accent3) root.style.setProperty('--accent-3', c.accent3);
+  if (c.accent4) root.style.setProperty('--accent-4', c.accent4);
 }
